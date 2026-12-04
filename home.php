@@ -1,5 +1,5 @@
 <?php
-// home.php : ① ホーム画面・ダッシュボード担当（ミニマル整理版）
+// home.php : ① ホーム画面・ダッシュボード担当（乗車スタイルフィルタ追加版）
 session_start();
 
 if (!isset($_SESSION['skipped_ids'])) {
@@ -12,9 +12,10 @@ if (isset($_GET['skip'])) {
     if (!in_array($skipId, $_SESSION['skipped_ids'], true)) {
         $_SESSION['skipped_ids'][] = $skipId;
     }
-    $redirectTime = isset($_GET['time']) ? (int)$_GET['time'] : 15;
-    $redirectMode = (isset($_GET['mode']) && $_GET['mode'] === 'evening') ? 'evening' : 'morning';
-    header("Location: home.php?time={$redirectTime}&mode={$redirectMode}");
+    $redirectTime  = isset($_GET['time']) ? (int)$_GET['time'] : 15;
+    $redirectMode  = (isset($_GET['mode']) && $_GET['mode'] === 'evening') ? 'evening' : 'morning';
+    $redirectStyle = in_array($_GET['style'] ?? '', ['all', 'read', 'active'], true) ? $_GET['style'] : 'all';
+    header("Location: home.php?time={$redirectTime}&mode={$redirectMode}&style={$redirectStyle}");
     exit;
 }
 
@@ -49,16 +50,31 @@ if (isset($_GET['arrival']) && preg_match('/^\d{2}:\d{2}$/', $_GET['arrival'])) 
     }
 }
 
+// 行き・帰りモード
 $commuteMode = (isset($_GET['mode']) && $_GET['mode'] === 'evening') ? 'evening' : 'morning';
+
+// 乗車スタイル（all: すべて / read: 読むだけ・立ち乗り / active: 操作・クイズ・座れた時）
+$allowedStyles = ['all', 'read', 'active'];
+$selectedStyle = (isset($_GET['style']) && in_array($_GET['style'], $allowedStyles, true))
+    ? $_GET['style']
+    : 'all';
+
+$styleOptions = [
+    'all'    => 'すべて',
+    'read'   => '👀 読むだけ（立ち乗り）',
+    'active' => '✍️ 操作・クイズ（座れた時）',
+];
+
 $defaultArrival = (new DateTime('+20 minutes', new DateTimeZone('Asia/Tokyo')))->format('H:i');
 $timePresets = [5, 15, 30, 45];
 
-// モックデータ（やりかけタスクも通常のリストに統合してスッキリ表示）
+// モックデータ（style属性を追加: 'read' または 'active'）
 $allTasks = [
     [
         'id' => 100,
         'duration' => 7,
         'mode' => 'both',
+        'style' => 'active',
         'statusLabel' => '再開・残り7分',
         'isResume' => true,
         'parentTodo' => 'AWSセキュリティ設計',
@@ -69,6 +85,7 @@ $allTasks = [
         'id' => 101,
         'duration' => 5,
         'mode' => 'both',
+        'style' => 'read',
         'statusLabel' => '5分・読むだけ',
         'isResume' => false,
         'parentTodo' => 'クライアント提案資料',
@@ -79,6 +96,7 @@ $allTasks = [
         'id' => 102,
         'duration' => 15,
         'mode' => 'morning',
+        'style' => 'active',
         'statusLabel' => '15分・3択クイズ',
         'isResume' => false,
         'parentTodo' => 'AWS資格勉強',
@@ -89,6 +107,7 @@ $allTasks = [
         'id' => 103,
         'duration' => 15,
         'mode' => 'evening',
+        'style' => 'active',
         'statusLabel' => '15分・選ぶだけ',
         'isResume' => false,
         'parentTodo' => '週末の箱根旅行',
@@ -99,6 +118,7 @@ $allTasks = [
         'id' => 104,
         'duration' => 30,
         'mode' => 'morning',
+        'style' => 'read',
         'statusLabel' => '30分・構成確認',
         'isResume' => false,
         'parentTodo' => '新規事業企画書',
@@ -109,6 +129,7 @@ $allTasks = [
         'id' => 105,
         'duration' => 45,
         'mode' => 'both',
+        'style' => 'read',
         'statusLabel' => '45分・表現チェック',
         'isResume' => false,
         'parentTodo' => '英語プレゼン原稿',
@@ -117,11 +138,15 @@ $allTasks = [
     ]
 ];
 
-$filteredTasks = array_filter($allTasks, function ($task) use ($selectedTime, $commuteMode) {
+// 時間・行き帰り・乗車スタイルの3条件でフィルタリング
+$filteredTasks = array_filter($allTasks, function ($task) use ($selectedTime, $commuteMode, $selectedStyle) {
     if (in_array($task['id'], $_SESSION['skipped_ids'], true)) {
         return false;
     }
-    return $task['duration'] <= $selectedTime && ($task['mode'] === 'both' || $task['mode'] === $commuteMode);
+    $timeMatch  = $task['duration'] <= $selectedTime;
+    $modeMatch  = ($task['mode'] === 'both' || $task['mode'] === $commuteMode);
+    $styleMatch = ($selectedStyle === 'all' || $task['style'] === $selectedStyle);
+    return $timeMatch && $modeMatch && $styleMatch;
 });
 
 function h($str) {
@@ -186,7 +211,7 @@ function h($str) {
       padding-bottom: 84px;
     }
 
-    /* シンプルなヘッダー */
+    /* ヘッダー */
     header {
       background-color: var(--card-bg);
       padding: 14px 20px;
@@ -242,16 +267,15 @@ function h($str) {
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     }
 
-    /* メイン領域：余白を広めに確保 */
+    /* メイン領域 */
     main {
       padding: 20px;
       flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 22px;
     }
 
-    /* 1. 空き時間セレクター（枠線なしのクリーンな配置） */
     .time-section-top {
       display: flex;
       justify-content: space-between;
@@ -274,6 +298,7 @@ function h($str) {
       cursor: pointer;
     }
 
+    /* 1. 空き時間セレクター */
     .time-pills {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -298,6 +323,37 @@ function h($str) {
       border-color: var(--primary);
       color: #ffffff;
       box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    /* 乗車スタイル（立ち乗り / 座れた時）ピル */
+    .style-pills {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .style-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .style-pill {
+      text-decoration: none;
+      padding: 7px 12px;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .style-pill.active {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
     }
 
     /* 折りたたみ式の到着時刻逆算フォーム */
@@ -481,15 +537,15 @@ function h($str) {
     </div>
 
     <div class="mode-toggle">
-      <a href="home.php?time=<?= $selectedTime ?>&mode=morning"
+      <a href="home.php?time=<?= $selectedTime ?>&mode=morning&style=<?= h($selectedStyle) ?>"
          class="mode-btn <?= $commuteMode === 'morning' ? 'active' : '' ?>">行き</a>
-      <a href="home.php?time=<?= $selectedTime ?>&mode=evening"
+      <a href="home.php?time=<?= $selectedTime ?>&mode=evening&style=<?= h($selectedStyle) ?>"
          class="mode-btn <?= $commuteMode === 'evening' ? 'active' : '' ?>">帰り</a>
     </div>
   </header>
 
   <main>
-    <!-- 1. 空き時間選択 -->
+    <!-- 1. 空き時間＆乗車スタイル選択 -->
     <section>
       <div class="time-section-top">
         <span class="section-label">
@@ -502,9 +558,19 @@ function h($str) {
 
       <div class="time-pills">
         <?php foreach ($timePresets as $minutes): ?>
-          <a href="home.php?time=<?= $minutes ?>&mode=<?= h($commuteMode) ?>"
+          <a href="home.php?time=<?= $minutes ?>&mode=<?= h($commuteMode) ?>&style=<?= h($selectedStyle) ?>"
              class="time-pill <?= ($selectedTime === $minutes && $calcNotice === '') ? 'active' : '' ?>">
             <?= $minutes ?>分
+          </a>
+        <?php endforeach; ?>
+      </div>
+
+      <!-- 乗車状況（立ち乗り / 座れた時）フィルタ -->
+      <div class="style-pills">
+        <?php foreach ($styleOptions as $styleKey => $styleLabel): ?>
+          <a href="home.php?time=<?= $selectedTime ?>&mode=<?= h($commuteMode) ?>&style=<?= h($styleKey) ?>"
+             class="style-pill <?= $selectedStyle === $styleKey ? 'active' : '' ?>">
+            <?= h($styleLabel) ?>
           </a>
         <?php endforeach; ?>
       </div>
@@ -513,6 +579,7 @@ function h($str) {
       <form method="get" action="home.php" id="arrivalDrawer"
             class="arrival-drawer <?= $calcNotice !== '' ? 'open' : '' ?>">
         <input type="hidden" name="mode" value="<?= h($commuteMode) ?>">
+        <input type="hidden" name="style" value="<?= h($selectedStyle) ?>">
         <span style="font-size: 13px; font-weight: 700; color: var(--text-main);">降りる時刻</span>
         <div style="display: flex; gap: 8px; align-items: center;">
           <input type="time" name="arrival" class="arrival-input"
@@ -534,7 +601,7 @@ function h($str) {
       <div class="task-list">
         <?php if (empty($filteredTasks)): ?>
           <div style="text-align:center; padding: 40px 20px; color: var(--text-sub); font-size: 13.5px; background: var(--card-bg); border-radius: 18px; border: 1px solid var(--border);">
-            この時間に合うタスクがありません。<br>上の時間ボタンを押して広げてみてください。
+            条件に合うタスクがありません。<br>時間や乗車スタイルを広げてみてください。
           </div>
         <?php else: ?>
           <?php foreach ($filteredTasks as $task): ?>
@@ -543,7 +610,7 @@ function h($str) {
                 <span class="pill-badge <?= $task['isResume'] ? 'resume' : '' ?>">
                   <?= h($task['parentTodo']) ?> ・ <?= h($task['statusLabel']) ?>
                 </span>
-                <a href="home.php?time=<?= $selectedTime ?>&mode=<?= h($commuteMode) ?>&skip=<?= (int)$task['id'] ?>"
+                <a href="home.php?time=<?= $selectedTime ?>&mode=<?= h($commuteMode) ?>&style=<?= h($selectedStyle) ?>&skip=<?= (int)$task['id'] ?>"
                    class="skip-link">後で</a>
               </div>
 
