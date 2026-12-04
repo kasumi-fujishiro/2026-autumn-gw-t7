@@ -136,8 +136,26 @@ function suggestNextAction(array $store, int $minutes): array
 
 // --- ルーティング ---
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$uriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+
+// サブフォルダや /notify.php 経由のアクセスでも後ろのパスを取り出せるようにする
+if ($scriptName !== '' && str_starts_with($uriPath, $scriptName)) {
+    $path = substr($uriPath, strlen($scriptName)) ?: '/';
+} else {
+    $path = $uriPath;
+}
+
 $store = loadStore();
+
+// notify.php を直接開いたときに動作確認用のデータを返す
+if ($method === 'GET' && $path === '/') {
+    sendJson([
+        'status' => 'running',
+        'progress' => calculateProgress($store['tasks']),
+        'next_action' => suggestNextAction($store, DEFAULT_MINUTES),
+    ]);
+}
 
 // 運用監視用のヘルスチェック（AGENTS.md 9章）
 if ($method === 'GET' && $path === '/health') {
