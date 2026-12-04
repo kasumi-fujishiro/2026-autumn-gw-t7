@@ -1,0 +1,230 @@
+:root {
+  /* ①ホーム画面と同じ色に揃える */
+  --primary: #2563eb;
+  --primary-soft: #eff6ff;
+  --resume: #d97706;
+  --resume-soft: #fef3c7;
+  --bg: #f8fafc;
+  --page-bg: #cbd5e1;
+  --card-bg: #ffffff;
+  --text-main: #0f172a;
+  --text-sub: #64748b;
+  --border: #e2e8f0;
+  --radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--text-main);
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+/* スマホ幅を基準にし、PCでは画面中央にスマホ幅で表示する（①と同じ見せ方） */
+.app {
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+  background: var(--bg);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.back-link {
+  color: var(--text-main);
+  font-size: 20px;
+  text-decoration: none;
+}
+
+.app-main {
+  padding: 16px;
+}
+
+.section-label {
+  margin: 20px 0 8px;
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--text-sub);
+}
+
+.section-label:first-child {
+  margin-top: 0;
+}
+
+/* ---- カード ---- */
+.card {
+  display: block;
+  margin-bottom: 12px;
+  padding: 16px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-link:hover {
+  border-color: var(--primary);
+}
+
+.card-first-step {
+  background: var(--primary-soft);
+  border: 2px solid var(--primary);
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-title {
+  margin: 8px 0 4px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.card-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-sub);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 999px;
+}
+
+.card-first-step .badge {
+  background: var(--card-bg);
+}
+
+.deadline {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
+.task-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+/* ---- 空き時間の切り替え ---- */
+.time-choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.time-choice {
+  padding: 10px 0;
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+  color: var(--text-main);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.time-choice.is-active {
+  color: var(--card-bg);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.notice {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--resume);
+  background: var(--resume-soft);
+  border-radius: var(--radius);
+}
+
+/* ---- ステップ一覧 ---- */
+.step-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 12px;
+  color: var(--text-sub);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.step.is-doable {
+  color: var(--text-main);
+  border-color: var(--primary);
+}
+
+.step-order {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 24px;
+  text-align: center;
+  background: var(--border);
+  border-radius: 50%;
+}
+
+.step.is-doable .step-order {
+  color: var(--card-bg);
+  background: var(--primary);
+}
+
+.step-title {
+  flex: 1;
+  font-size: 14px;
+}
+
+.step-minutes {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.button {
+  display: block;
+  margin-top: 12px;
+  padding: 12px;
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+  color: var(--card-bg);
+  background: var(--primary);
+  border-radius: var(--radius);
+}
