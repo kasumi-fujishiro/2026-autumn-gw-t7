@@ -1,0 +1,67 @@
+
+.todo-page {
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 20px;
+    font-family: sans-serif;
+    color: #333;
+}
+
+.todo-page * {
+    box-sizing: border-box;
+}
+
+.todo-page h1 {
+    margin-bottom: 10px;
+}
+
+.todo-page .todo-section {
+    margin-top: 24px;
+    padding: 24px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+}
+
+.todo-page h2 {
+    margin-top: 0;
+    font-size: 20px;
+}
+
+.todo-page label {
+    display: block;
+    margin-top: 16px;
+    margin-bottom: 6px;
+    font-weight: bold;
+}
+
+.todo-page input,
+.todo-page textarea,
+.todo-page select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font: inherit;
+}
+
+.todo-page textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.todo-page button {
+    width: 100%;
+    margin-top: 20px;
+    padding: 12px;
+    border: none;
+    border-radius: 5px;
+    background-color: #3569b5;
+    color: white;
+    font: inherit;
+    cursor: pointer;
+}
+
+.todo-page button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
