@@ -29,4 +29,5 @@ venv/
 
 # ローカルDB
 *.sqlite3
+*.sqlite
 *.db
