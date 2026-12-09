@@ -1,4 +1,3 @@
-
 <?php
 const TODO_TITLE_MAX_LENGTH = 200;
 const TODO_DESCRIPTION_MAX_LENGTH = 2000;
@@ -7,7 +6,6 @@ const TODO_TASK_ID_BYTES = 16;
 
 session_name('TODO_PREVIEW_SESSION');
 session_set_cookie_params([
-    'path' => '/todo/',
     'httponly' => true,
     'samesite' => 'Lax'
 ]);
