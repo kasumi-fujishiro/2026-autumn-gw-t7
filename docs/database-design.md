@@ -1,0 +1,467 @@
+# 共通データベース設計書
+
+- 作成日：2026-12-10
+- 関連Issue：#13、#1
+- 状態：設計案（チーム確認前）
+- 関連ドキュメント：[チームで統一する事項](decisions.md)
+
+本設計はチームで確認するための提案であり、未確定事項を含む。承認後に共通DBの実装および各担当の機能との連携を進める。
+
+## 1. 基本方針
+
+- データベースにはSQLiteを使用し、PHPのPDOで接続する。
+- 各担当で個別にタスクを管理せず、共通のtasksテーブルを使用する。
+- ③の既存SQLiteの構造および①④の連携仕様を可能な限り維持する。
+- DB接続・初期化処理を共通化し、各担当の実装負担を減らす。
+- 追加のフレームワークや外部ライブラリは使用しない。
+- 各担当の既存コードは、担当者と相談した上で変更する。
+
+## 2. 共通仕様
+
+| 項目 | 提案内容 |
+|---|---|
+| DB | SQLite |
+| 接続方法 | PDO（pdo_sqlite） |
+| 文字コード | UTF-8 |
+| テーブル・カラム名 | snake_case |
+| タスク・ステップID | INTEGER |
+| 日時 | Unixタイムスタンプ（INTEGER、秒単位） |
+| 締切日 | 日本時間の日付として管理 |
+| 日時の表示 | Asia/Tokyo |
+| 真偽値 | INTEGER（0 / 1） |
+| 外部キー制約 | 有効 |
+| SQL実行 | プリペアドステートメント |
+
+締切日は指定日の日本時間午前0時を表すUnixタイムスタンプとして保存する案とする。期限の判定は時刻ではなく日付単位で行う。
+
+SQLiteの型特性を考慮し、必要な項目についてはCHECK制約およびPHP側の入力値検証を行う。
+
+## 3. テーブル設計
+
+以下は設計候補であり、すべてのテーブルを一度に実装することを前提としない。
+
+PKは主キー、FKは外部キーを表す。NOT NULLまたはPKの指定がない項目は、原則としてNULLを許容する案とする。
+
+### 3.1 users（ユーザー管理）
+
+匿名セッション方式を採用する場合に使用する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | INTEGER | PK |
+| created_at | INTEGER | NOT NULL、作成日時 |
+
+ログイン画面やパスワード管理は現時点では対象外とする。
+
+### 3.2 tasks（共通タスク）
+
+②のToDoと③のAI情報収集で共通利用する。既存の③のid、title、memoを維持する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | INTEGER | PK、AUTOINCREMENT |
+| user_id | INTEGER | FK → users.id、NOT NULL |
+| title | TEXT | NOT NULL、タスク名 |
+| memo | TEXT | タスクの詳細・目的 |
+| deadline | INTEGER | NULL可、締切日 |
+| priority | TEXT | NOT NULL、初期値medium |
+| status | TEXT | NOT NULL、初期値pending |
+| created_at | INTEGER | NOT NULL、登録日時 |
+| updated_at | INTEGER | NOT NULL、更新日時 |
+| deleted_at | INTEGER | NULL可、論理削除日時 |
+
+priority：high / medium / low
+
+status：pending / in_progress / completed（⑥との確認後に確定）
+
+②の既存実装で使用しているdescriptionは、DB上ではmemoに対応させる。
+
+titleは必須・最大200、memoは最大2000とし、既存の②のUTF-16コード単位による文字数検証を維持する。
+
+user_idは匿名セッション方式の採用を前提とする。deleted_atは論理削除を採用する場合に使用する。
+
+### 3.3 task_info（AI情報収集結果）
+
+③の既存テーブルを利用する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | INTEGER | PK、AUTOINCREMENT |
+| task_id | INTEGER | FK → tasks.id、NOT NULL |
+| summary | TEXT | 収集結果の要約 |
+| key_points | TEXT | 要点（JSON） |
+| first_step | TEXT | 最初の一歩 |
+| sources | TEXT | 情報源（JSON） |
+| collected_at | INTEGER | NOT NULL、収集日時 |
+
+既存のカラム名を維持する。collected_atは既存のTEXTからINTEGERへの変更を提案する。
+
+同じタスクに対する複数回の収集結果を保持できる構造とする。
+
+最新の収集結果を取得する際は、collected_atとidを使用して順序を確定する。
+
+### 3.4 collect_log（AI情報収集の実行間隔管理）
+
+③の既存テーブルを利用する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| task_id | INTEGER | PK、FK → tasks.id |
+| last_at | INTEGER | NOT NULL、最終実行記録日時 |
+
+現在の実行間隔制限を維持する。
+
+タスクの存在・所有者を確認した上で、実行間隔の判定と更新を一体として処理する。
+
+定期収集への適用や失敗時の扱いは③と確認する。
+
+### 3.5 task_steps（細分化された行動）
+
+④が生成したステップを保存し、①⑤⑥との連携に使用する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | INTEGER | PK、AUTOINCREMENT |
+| task_id | INTEGER | FK → tasks.id、NOT NULL |
+| title | TEXT | NOT NULL、ステップ名 |
+| step_order | INTEGER | NOT NULL、実行順序 |
+| minutes | INTEGER | NOT NULL、予定所要時間 |
+| remaining_minutes | INTEGER | NULL可、残り時間 |
+| type | TEXT | NOT NULL、行動の種類 |
+| reason | TEXT | 提案理由 |
+| status | TEXT | NOT NULL、初期値new |
+| created_at | INTEGER | NOT NULL |
+| updated_at | INTEGER | NOT NULL |
+
+type：read / quiz / write / choose
+
+status：new / in_progress / completed
+
+step_orderおよびminutesは1以上、remaining_minutesはNULLまたは0以上とする。
+
+①④の合意済み連携仕様に合わせ、idをstep_id、titleをstep_titleとして返す。reasonは返却時に文字列とする。
+
+in_progressの場合は残り時間をminutesとして返す。残り時間の更新方法や未設定時の扱いは④⑤⑥と確認する。
+
+completedのステップはホームのおすすめ行動の対象外とする。
+
+④の既存データに含まれるdirection、first_step_reasonについては、行動計画用のテーブル（task_plans）を設けるか、別の方法で保持するかを④と確認する。
+
+ステップの実行順序の一意性、再生成時の既存ステップや進捗の扱いについても④と確認する。
+
+### 3.6 notifications（通知管理）
+
+⑥の既存通知機能を共通DBに移行する場合に使用する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | TEXT | PK、NOT NULL、既存の通知ID形式を維持 |
+| user_id | INTEGER | FK → users.id、NOT NULL |
+| task_id | INTEGER | FK → tasks.id、NULL可 |
+| title | TEXT | NOT NULL、通知タイトル |
+| summary | TEXT | NOT NULL、通知内容 |
+| source_type | TEXT | 通知元 |
+| target_url | TEXT | 遷移先 |
+| is_read | INTEGER | NOT NULL、初期値0 |
+| created_at | INTEGER | NOT NULL、通知日時 |
+
+is_readは0または1とする。
+
+APIで返す場合は、既存仕様に合わせてbooleanに変換する。日時の返却形式も既存APIとの互換性を維持する。
+
+source_type、target_urlの扱いは⑥と確認する。遷移先については不正なURLへの遷移を防止する。
+
+### 3.7 progress_history（進捗履歴）
+
+タスクやステップの進捗変更を記録する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | INTEGER | PK |
+| task_id | INTEGER | FK → tasks.id、NOT NULL |
+| step_id | INTEGER | FK → task_steps.id、NULL可 |
+| title | TEXT | NOT NULL、記録時点の名称 |
+| status | TEXT | NOT NULL、記録時点の状態 |
+| source_type | TEXT | 記録対象の種類 |
+| note | TEXT | 補足情報 |
+| recorded_at | INTEGER | NOT NULL、記録日時 |
+
+進捗管理の単位をタスクとするか、ステップとするか、または両方とするかは⑤⑥と確認する。
+
+現在の状態はtasksまたはtask_stepsで管理し、progress_historyは変更履歴として扱う。
+
+既存JSONのitem_idと既存APIのtask_idの対応についても⑥と確認する。
+
+### 3.8 learning_contents（学習コンテンツ・暫定案）
+
+⑤の要件確認後に確定する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | INTEGER | PK |
+| step_id | INTEGER | FK → task_steps.id、NULL可 |
+| title | TEXT | NOT NULL |
+| content_type | TEXT | NOT NULL、コンテンツの種類 |
+| content | TEXT | NOT NULL、コンテンツ本体 |
+| created_at | INTEGER | NOT NULL |
+
+クイズ・英単語・ニュース要約などを想定する。
+
+コンテンツの形式、所有者、タスクに関連しない学習コンテンツの扱いは⑤と確認する。
+
+### 3.9 learning_history（学習履歴・暫定案）
+
+⑤の要件確認後に確定する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | INTEGER | PK |
+| user_id | INTEGER | FK → users.id、NOT NULL |
+| content_id | INTEGER | FK → learning_contents.id、NOT NULL |
+| result | TEXT | 学習結果 |
+| elapsed_seconds | INTEGER | 学習時間（秒）、NULL可 |
+| started_at | INTEGER | NOT NULL、開始日時 |
+| completed_at | INTEGER | NULL可、完了日時 |
+
+elapsed_secondsはNULLまたは0以上とする。
+
+学習結果の形式やprogress_historyとの連携方法は⑤⑥と確認する。
+
+## 4. ER図（暫定）
+
+```mermaid
+erDiagram
+    users ||--o{ tasks : owns
+    users ||--o{ notifications : receives
+    users ||--o{ learning_history : records
+    tasks ||--o{ task_info : has
+    tasks ||--o| collect_log : tracks
+    tasks ||--o{ task_steps : contains
+    tasks o|--o{ notifications : relates
+    tasks ||--o{ progress_history : records
+    task_steps o|--o{ progress_history : relates
+    task_steps o|--o{ learning_contents : provides
+    learning_contents ||--o{ learning_history : records
+```
+
+users、notifications、progress_history、学習関連テーブルの詳細は担当者との確認後に確定する。
+
+task_plansは追加検討中のため、現時点のER図には含めない。
+
+## 5. ユーザー識別・データ分離
+
+ログイン機能を新規実装せず、PHPセッションによる匿名ユーザー識別を提案する。
+
+- サーバー側でユーザーIDを生成・管理する。
+- 各担当で共通のセッション初期化処理を使用する。
+- クライアントから渡されたユーザーIDを信用しない。
+- データの取得・更新・削除時に所有者を確認する。
+- 子テーブルについても関連タスクなどを通じて所有者を確認する。
+- セッションIDそのものをアプリケーションのDBやログに保存しない。
+- 状態を変更するブラウザからのリクエストにはCSRF対策を行う。
+- 定期実行処理はCLI専用とし、ブラウザからの操作と区別する。
+
+現在の①と②のセッション設定が異なるため、統合方法は別途確認する。
+
+匿名セッション方式では、Cookieの削除、セッションの有効期限切れ、別端末からのアクセス時に、既存データにアクセスできなくなる場合がある。
+
+セッション消失後のデータ保持期間や削除方法については別途検討する。
+
+複数ユーザー向けの公開運用は、必要なアクセス制御が実装されてから行う。
+
+## 6. データの整合性
+
+### 6.1 外部キー・制約
+
+- PDO接続時にPRAGMA foreign_keys = ONを設定する。
+- 必須項目、列挙値、数値範囲などを検証する。
+- タスクとステップの所属関係を確認する。
+- 通知と関連タスクの所有者が一致することを確認する。
+- 学習コンテンツ・履歴へのアクセス権限を確認する。
+- JSON形式で保存する項目については形式を検証する。
+
+複数テーブル間の所属関係については、外部キーだけでは保証できない場合があるため、複合外部キーや共通処理による検証を検討する。
+
+### 6.2 削除方法
+
+履歴保持のため、tasks.deleted_atを使用した論理削除を候補とする。
+
+論理削除を採用する場合は、ToDo一覧、ホーム、AI情報収集、行動提案などの通常処理から削除済みタスクを除外する。
+
+関連通知・履歴の扱い、データの保持期間、完全削除方法はチームで確認する。
+
+物理削除時の外部キーの動作（RESTRICT、CASCADE、SET NULLなど）についても、関連データの保持方針に合わせて決定する。
+
+### 6.3 トランザクション
+
+複数のデータを同時に更新する処理では、必要に応じてトランザクションを使用する。
+
+対象例：
+
+- 複数ステップの登録
+- 進捗状態と履歴の更新
+- 学習結果と進捗の更新
+- AI情報収集の実行間隔の判定・更新
+
+外部AI APIの応答待ち中は、DBの書き込みトランザクションを保持しない。
+
+AI情報収集の完了時にも、対象タスクが有効であることを確認する。
+
+### 6.4 インデックス候補
+
+| テーブル | 対象カラム |
+|---|---|
+| tasks | user_id, deleted_at |
+| task_info | task_id, collected_at |
+| task_steps | task_id, step_order |
+| notifications | user_id, is_read, created_at |
+| progress_history | task_id, recorded_at |
+| learning_history | user_id, started_at |
+
+実際の検索条件や外部キーを考慮し、必要なインデックスを設定する。
+
+## 7. DBの配置・接続・初期化
+
+### 7.1 ディレクトリ構成案
+
+```text
+database/
+  connection.php
+  schema.sql
+  init.php
+  migrations/
+  tests/
+```
+
+- connection.php：共通DB接続処理
+- schema.sql：テーブル・制約・インデックスの定義
+- init.php：CLI専用の初期化処理
+- migrations/：必要に応じたスキーマ更新処理
+- tests/：DB関連テスト
+
+既存の各担当のディレクトリ構成は維持する。
+
+### 7.2 DBファイルの管理
+
+実際のSQLiteファイルは、リポジトリおよびWeb公開範囲の外に配置する。
+
+保存先は環境変数などで設定可能にし、特定の開発者の環境に依存しない構成とする。
+
+現在の.gitignoreには*.sqlite、*.sqlite3、*.dbが設定されている。必要に応じてSQLiteの一時ファイルも除外対象に追加する。
+
+DBファイルやバックアップ、実データを含むテストファイルはGit管理の対象外とする。
+
+### 7.3 共通接続処理
+
+共通接続関数として、③の既存実装と同じgetPdo()を利用する案とする。
+
+PDOのエラーモード、取得形式、外部キー制約、ロック競合時の待機設定を共通化する。
+
+既存のproject/db.phpとの接続方法や関数の二重定義防止については③と確認する。
+
+接続エラー時にはDBの保存先や内部情報を利用者に表示しない。
+
+### 7.4 初期化・スキーマ更新
+
+初期化コマンドの案：
+
+```bash
+php database/init.php
+```
+
+初期化を複数回実行しても既存データを削除しない構成とする。
+
+初期化・スキーマ更新はCLIから実行し、ブラウザから実行できないようにする。
+
+通常の接続処理でDBの初期化や破壊的なスキーマ変更を行わない。DBが存在しない場合は意図しない空のDBを作成せず、初期化が必要であることを通知する。
+
+スキーマのバージョン管理にはPRAGMA user_versionなどを利用する。
+
+環境構築手順や必要な環境変数については、実装時にREADMEおよび.env.exampleへ反映する。
+
+## 8. 既存実装との連携・移行
+
+| 担当 | 現在の保存方法・構造 | 対応方針 |
+|---|---|---|
+| ①ホーム | ダミーデータ・セッション | 共通DBおよび④の提案データを参照 |
+| ②ToDo | PHPセッション | tasksへの保存に変更 |
+| ③AI情報収集 | SQLite | 既存テーブルを共通DBへ統合 |
+| ④AI行動提案 | PHPダミーデータ | task_stepsなどから取得 |
+| ⑤学習 | 詳細未確認 | 担当者の要件に合わせて設計 |
+| ⑥通知・進捗 | JSON | 共通DBからの取得・保存に変更 |
+
+### 8.1 データ移行
+
+既存のSQLite、JSON、セッションデータについては、保持が必要なデータがあるか担当者に確認する。
+
+移行が必要な場合は安全な方法でバックアップを取得し、既存ID・関連データ・日時形式などの整合性を確認する。
+
+日時の変換時には、既存データがどのタイムゾーンで保存されているかを確認する。
+
+動作確認用データのみの場合は、担当者の了承を得た上で新しい共通DBを初期化する方法も検討する。
+
+既存データを無断で削除したり、所有者を確認せずに特定のユーザーへ割り当てたりしない。
+
+### 8.2 既存連携仕様の維持
+
+①④の合意済み関数および返却形式は維持する。
+
+空き時間は現時点ではDBに保存せず、関数への入力値として扱う。
+
+現在の①④の実装には、空き時間の範囲やステップの抽出方法に違いがあるため、必要に応じて担当者間で調整する。
+
+⑥の既存実装で使用されているタスクのminutesについては、元のタスクの所要時間なのか、ステップの所要時間なのかを確認する。重複した時間管理は可能な限り避ける。
+
+## 9. 実装・テスト方針
+
+設計の承認後、以下の順序を基本として段階的に実装する。
+
+1. 共通DB接続・初期化処理
+2. ユーザー識別および共通タスク管理
+3. ②③の共通DBへの接続
+4. ④の行動提案データとの連携
+5. ①⑤⑥との連携
+
+各担当の進捗や要件に応じて実装順序を調整する。
+
+設計、共通基盤、各担当の機能連携は原則として別のPRに分ける。
+
+### テスト項目
+
+- DB接続・初期化・再初期化
+- タスクの登録・取得・更新・削除
+- 外部キー・入力制約
+- ユーザー間のデータ分離
+- 不正なタスクID・ステップIDの拒否
+- 削除済みデータの扱い
+- トランザクション・ロールバック
+- 同時更新時の整合性
+- 既存データの移行
+- 既存機能の回帰テスト
+
+テストには専用の一時DBを使用する。
+
+## 10. チームで確認する事項
+
+| 確認事項 | 関連担当 |
+|---|---|
+| SQLite・PDOの採用 | 全員 |
+| 匿名セッション方式 | 全員 |
+| DBの配置・環境設定 | 全員 |
+| 論理削除・履歴保持 | 全員 |
+| 既存SQLiteの移行 | ③ |
+| 情報収集の実行間隔・失敗時の扱い | ③ |
+| 行動計画・提案理由の保存方法 | ④ |
+| ステップの残り時間・再生成方法 | ④⑤⑥ |
+| 学習コンテンツ・学習履歴の構造 | ⑤ |
+| 進捗管理の単位・所要時間 | ⑤⑥ |
+| 通知・履歴の既存データ形式 | ⑥ |
+| ホームでの登録済みToDoの表示 | ①② |
+
+未確定事項は各担当者の確認後に決定し、本ドキュメントに反映する。
+
+## 11. 変更履歴
+
+| 日付 | 内容 |
+|---|---|
+| 2026-12-10 | 共通データベース設計案を作成 |
