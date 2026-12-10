@@ -634,7 +634,7 @@ function h($str) {
       <span class="nav-icon">🏠</span>
       <span>ホーム</span>
     </a>
-    <button type="button" class="nav-item" onclick="showToast('② ToDo登録画面へ遷移します')">
+    <button type="button" class="nav-item" onclick="location.href='todo/'">
       <span class="nav-icon">📝</span>
       <span>ToDo追加</span>
     </button>
