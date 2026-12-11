@@ -1,0 +1,8 @@
+/* 基本の見た目は ai-suggest/assets/style.css を使い、クイズ固有の分だけ足す */
+.card.is-correct {
+  border: 2px solid var(--primary);
+}
+
+.card.is-wrong {
+  border: 2px solid var(--resume);
+}

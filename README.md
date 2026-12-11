@@ -57,3 +57,24 @@ AIが自分に必要な情報を先回りして調べてくれるため、新し
 - [AGENTS.md](AGENTS.md) — AIエージェント利用時を含むチーム共通ルール（`CLAUDE.md` から読み込まれる）
 - [CONTRIBUTING.md](CONTRIBUTING.md) — ブランチ運用・コミット規約・PRの流れ
 - [docs/decisions.md](docs/decisions.md) — 全員で統一する事項（技術・デザイン・DB）の決定記録
+
+## ④AI行動提案（ai-suggest）の動かし方
+
+現在はAIにはつながず、ダミーデータ（`ai-suggest/data/dummy_suggestions.php`）で画面を表示している。
+LLM APIが決まったら `ai-suggest/lib/suggestion_repository.php` の中身を差し替える。
+
+```bash
+cd ai-suggest
+php -S localhost:8000
+```
+
+ブラウザで http://localhost:8000/index.php を開く。
+
+テストの実行（リポジトリのルートで実行）：
+
+```bash
+php ai-suggest/tests/free_time_test.php
+php ai-suggest/tests/suggestion_repository_test.php
+php ai-suggest/tests/generated_plan_parser_test.php
+php ai-suggest/tests/step_generation_prompt_test.php
+```
