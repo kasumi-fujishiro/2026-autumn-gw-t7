@@ -71,4 +71,13 @@ $in_progress_is_longer = [
 ];
 assert_same([21, 11], step_ids(select_recommended_steps($in_progress_is_longer, 15, 'all')), '途中のものは長くても先頭');
 
+// --- 残り時間が分からないとき（DB設計：in_progress で remaining_minutes が NULL なら minutes を使う） ---
+$in_progress_without_remaining = [make_test_suggestion(1, [make_test_step(11, 10, 'read', 'in_progress')])];
+assert_same([10], array_column(select_recommended_steps($in_progress_without_remaining, 15, 'all'), 'minutes'), '残り時間が未設定なら予定の分数を使う');
+
+$step_with_null_remaining = make_test_step(11, 10, 'read', 'in_progress');
+$step_with_null_remaining['remaining_minutes'] = null;
+$in_progress_with_null_remaining = [make_test_suggestion(1, [$step_with_null_remaining])];
+assert_same([10], array_column(select_recommended_steps($in_progress_with_null_remaining, 15, 'all'), 'minutes'), '残り時間が NULL なら予定の分数を使う');
+
 finish_tests();
