@@ -15,6 +15,9 @@ require_once __DIR__ . '/functions.php';
 <div class="todo-page">
 
     <header class="todo-header">
+        <a href="../home.php" class="todo-back">
+            <span aria-hidden="true">‹</span> ホーム
+        </a>
         <h1>ToDoリスト</h1>
     </header>
 
