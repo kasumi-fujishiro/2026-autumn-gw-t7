@@ -9,7 +9,7 @@
 | フロントエンド | 未定 | | |
 | バックエンド | 未定 | | |
 | データベース | 未定 | | |
-| AI（LLM）API | 未定 | | APIキーは `.env` で管理（AGENTS.md 4章） |
+| AI（LLM）API | Gemini（Google） | 2026-12-11 | APIキーは `.env` で管理（AGENTS.md 4章）。キー名は `GEMINI_API_KEY`、モデルは `GEMINI_MODEL` で指定する（③の `project/lib/gemini.php` に合わせる） |
 | 情報収集の手段（検索API等） | 未定 | | |
 | 通知の手段（プッシュ/メール等） | 未定 | | |
 | ホスティング | 未定 | | |
@@ -78,7 +78,9 @@ ER図やスキーマはここに追記する。
 
 - 同じサーバーの素のPHPなので、①が④の関数を `require_once` して呼び出す
 - 関数：`find_recommended_steps(int $free_time_minutes, string $ride_style): array`
-  - 置き場所は `ai-suggest/lib/` の予定（④の次のPRで追加する）
+  - 置き場所は `ai-suggest/lib/recommended_steps.php`（PR #17）
+  - 共通DB（docs/database-design.md）の導入後は `find_recommended_steps(int $user_id, int $free_time_minutes, string $ride_style): array` に変更し、そのユーザーのタスクだけを返す
+  - `user_id` は①がサーバー側のセッションから取得して渡す（URLやフォームの値は使わない）
 - AIにつなぐ段階で必要になったら、`GET /api/suggestions?time=15&style=read` のようなJSONのAPIに移行する
 
 #### ①→④ に渡すもの
@@ -141,3 +143,5 @@ ER図やスキーマはここに追記する。
 | 日付 | 内容 |
 |------|------|
 | 2026-12-04 | ①ホーム ⇔ ④AI行動提案の受け渡し（おすすめの一歩）の取り決めを追加 |
+| 2026-12-11 | AI（LLM）API を Gemini に決定 |
+| 2026-12-11 | 共通DB導入後に find_recommended_steps へ user_id を追加することを追記 |
