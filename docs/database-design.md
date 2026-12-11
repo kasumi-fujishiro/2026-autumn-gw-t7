@@ -2,7 +2,7 @@
 
 - 作成日：2026-12-10
 - 関連Issue：#13、#1
-- 状態：設計案（チーム確認前）
+- 状態：設計案（④のレビュー反映・チーム承認前）
 - 関連ドキュメント：[チームで統一する事項](decisions.md)
 
 本設計はチームで確認するための提案であり、未確定事項を含む。承認後に共通DBの実装および各担当の機能との連携を進める。
@@ -100,6 +100,8 @@ user_idは匿名セッション方式の採用を前提とする。deleted_atは
 
 最新の収集結果を取得する際は、collected_atとidを使用して順序を確定する。
 
+ホームに表示する最初の一歩は④のtask_stepsに一本化し、③のfirst_stepは④のAI生成時の参考情報として使用する案とする。③④間の確認後に確定する。
+
 ### 3.4 collect_log（AI情報収集の実行間隔管理）
 
 ③の既存テーブルを利用する。
@@ -115,14 +117,28 @@ user_idは匿名セッション方式の採用を前提とする。deleted_atは
 
 定期収集への適用や失敗時の扱いは③と確認する。
 
-### 3.5 task_steps（細分化された行動）
+### 3.5 task_plans（行動計画）
+
+④の提案に基づき、タスクごとの行動計画を保存する。
+
+| カラム | 型 | 制約・用途 |
+|---|---|---|
+| id | INTEGER | PK、AUTOINCREMENT（提案） |
+| task_id | INTEGER | FK → tasks.id、NOT NULL |
+| direction | TEXT | NOT NULL（提案）、今後の方針 |
+| created_at | INTEGER | NOT NULL、作成日時 |
+
+再生成時は新しい計画とステップを登録し、旧計画と旧ステップを保持する。ホームでは最新計画のみを提案対象とする。最新計画の判定はcreated_at DESC, id DESCとする案とする。
+
+### 3.6 task_steps（細分化された行動）
 
 ④が生成したステップを保存し、①⑤⑥との連携に使用する。
 
 | カラム | 型 | 制約・用途 |
 |---|---|---|
 | id | INTEGER | PK、AUTOINCREMENT |
-| task_id | INTEGER | FK → tasks.id、NOT NULL |
+| task_id | INTEGER | FK → tasks.id、NOT NULL（保持するか確認中） |
+| plan_id | INTEGER | FK → task_plans.id、NOT NULL |
 | title | TEXT | NOT NULL、ステップ名 |
 | step_order | INTEGER | NOT NULL、実行順序 |
 | minutes | INTEGER | NOT NULL、予定所要時間 |
@@ -137,19 +153,19 @@ type：read / quiz / write / choose
 
 status：new / in_progress / completed
 
-step_orderおよびminutesは1以上、remaining_minutesはNULLまたは0以上とする。
+step_orderおよびminutesは1以上、remaining_minutesはNULLまたは0以上かつminutes以下とする。type・status・数値範囲にはCHECK制約を設定し、UNIQUE(plan_id, step_order)で計画内の順序の重複を防止する。
 
 ①④の合意済み連携仕様に合わせ、idをstep_id、titleをstep_titleとして返す。reasonは返却時に文字列とする。
 
-in_progressの場合は残り時間をminutesとして返す。残り時間の更新方法や未設定時の扱いは④⑤⑥と確認する。
+in_progressの場合はremaining_minutesをminutesとして返し、NULLの場合は予定所要時間のminutesを使用する。残り時間の更新方法は④⑤⑥と確認する。
 
 completedのステップはホームのおすすめ行動の対象外とする。
 
-④の既存データに含まれるdirection、first_step_reasonについては、行動計画用のテーブル（task_plans）を設けるか、別の方法で保持するかを④と確認する。
+directionはtask_plansに保存し、first_step_reasonはステップごとのreasonに置き換える。
 
-ステップの実行順序の一意性、再生成時の既存ステップや進捗の扱いについても④と確認する。
+task_idを直接保持せずtask_plans経由で取得する案を④に確認する。両方を保持する場合は所属タスクの一致を保証する。全ステップ完了時のタスクの状態更新は⑤⑥と確認する。
 
-### 3.6 notifications（通知管理）
+### 3.7 notifications（通知管理）
 
 ⑥の既存通知機能を共通DBに移行する場合に使用する。
 
@@ -171,7 +187,7 @@ APIで返す場合は、既存仕様に合わせてbooleanに変換する。日�
 
 source_type、target_urlの扱いは⑥と確認する。遷移先については不正なURLへの遷移を防止する。
 
-### 3.7 progress_history（進捗履歴）
+### 3.8 progress_history（進捗履歴）
 
 タスクやステップの進捗変更を記録する。
 
@@ -192,7 +208,7 @@ source_type、target_urlの扱いは⑥と確認する。遷移先について�
 
 既存JSONのitem_idと既存APIのtask_idの対応についても⑥と確認する。
 
-### 3.8 learning_contents（学習コンテンツ・暫定案）
+### 3.9 learning_contents（学習コンテンツ・暫定案）
 
 ⑤の要件確認後に確定する。
 
@@ -209,7 +225,7 @@ source_type、target_urlの扱いは⑥と確認する。遷移先について�
 
 コンテンツの形式、所有者、タスクに関連しない学習コンテンツの扱いは⑤と確認する。
 
-### 3.9 learning_history（学習履歴・暫定案）
+### 3.10 learning_history（学習履歴・暫定案）
 
 ⑤の要件確認後に確定する。
 
@@ -236,7 +252,8 @@ erDiagram
     users ||--o{ learning_history : records
     tasks ||--o{ task_info : has
     tasks ||--o| collect_log : tracks
-    tasks ||--o{ task_steps : contains
+    tasks ||--o{ task_plans : has
+    task_plans ||--o{ task_steps : contains
     tasks o|--o{ notifications : relates
     tasks ||--o{ progress_history : records
     task_steps o|--o{ progress_history : relates
@@ -246,7 +263,7 @@ erDiagram
 
 users、notifications、progress_history、学習関連テーブルの詳細は担当者との確認後に確定する。
 
-task_plansは追加検討中のため、現時点のER図には含めない。
+ER図ではtask_stepsの所属タスクをtask_plans経由で表す。task_idの直接保持については④と確認中とする。
 
 ## 5. ユーザー識別・データ分離
 
@@ -275,7 +292,7 @@ task_plansは追加検討中のため、現時点のER図には含めない。
 
 - PDO接続時にPRAGMA foreign_keys = ONを設定する。
 - 必須項目、列挙値、数値範囲などを検証する。
-- タスクとステップの所属関係を確認する。
+- タスク・計画・ステップの所属関係を確認し、進捗履歴のtask_idとstep_idの所属タスクが一致することを確認する。
 - 通知と関連タスクの所有者が一致することを確認する。
 - 学習コンテンツ・履歴へのアクセス権限を確認する。
 - JSON形式で保存する項目については形式を検証する。
@@ -298,7 +315,7 @@ task_plansは追加検討中のため、現時点のER図には含めない。
 
 対象例：
 
-- 複数ステップの登録
+- 行動計画と複数ステップの一括登録・再生成
 - 進捗状態と履歴の更新
 - 学習結果と進捗の更新
 - AI情報収集の実行間隔の判定・更新
@@ -313,7 +330,8 @@ AI情報収集の完了時にも、対象タスクが有効であることを確
 |---|---|
 | tasks | user_id, deleted_at |
 | task_info | task_id, collected_at |
-| task_steps | task_id, step_order |
+| task_plans | task_id, created_at, id |
+| task_steps | plan_id, step_order（UNIQUE制約で対応） |
 | notifications | user_id, is_read, created_at |
 | progress_history | task_id, recorded_at |
 | learning_history | user_id, started_at |
@@ -386,7 +404,7 @@ php database/init.php
 | ①ホーム | ダミーデータ・セッション | 共通DBおよび④の提案データを参照 |
 | ②ToDo | PHPセッション | tasksへの保存に変更 |
 | ③AI情報収集 | SQLite | 既存テーブルを共通DBへ統合 |
-| ④AI行動提案 | PHPダミーデータ | task_stepsなどから取得 |
+| ④AI行動提案 | PHPダミーデータ | task_plans・task_stepsから取得 |
 | ⑤学習 | 詳細未確認 | 担当者の要件に合わせて設計 |
 | ⑥通知・進捗 | JSON | 共通DBからの取得・保存に変更 |
 
@@ -404,7 +422,7 @@ php database/init.php
 
 ### 8.2 既存連携仕様の維持
 
-①④の合意済み関数および返却形式は維持する。
+①④の返却形式は維持する方針とする。④からfind_recommended_steps(int $user_id, int $free_time_minutes, string $ride_style)への変更提案があり、user_idはサーバー側のセッションから取得する。関数仕様の正式な更新は④がdecisions.mdのAPI・連携の取り決めに反映する。
 
 空き時間は現時点ではDBに保存せず、関数への入力値として扱う。
 
@@ -437,6 +455,8 @@ php database/init.php
 - トランザクション・ロールバック
 - 同時更新時の整合性
 - 既存データの移行
+- 計画の再生成・最新計画の取得・旧ステップと履歴の保持
+- 計画内の順序重複・残り時間の範囲制約・NULL時の補完
 - 既存機能の回帰テスト
 
 テストには専用の一時DBを使用する。
@@ -451,8 +471,10 @@ php database/init.php
 | 論理削除・履歴保持 | 全員 |
 | 既存SQLiteの移行 | ③ |
 | 情報収集の実行間隔・失敗時の扱い | ③ |
-| 行動計画・提案理由の保存方法 | ④ |
-| ステップの残り時間・再生成方法 | ④⑤⑥ |
+| task_steps.task_idの直接保持・最新計画の判定方法 | ④ |
+| ③のfirst_stepと④のステップの役割分担 | ③④ |
+| ステップの残り時間の更新方法・再生成時の進捗の扱い | ④⑤⑥ |
+| 全ステップ完了時のタスク状態更新 | ④⑤⑥ |
 | 学習コンテンツ・学習履歴の構造 | ⑤ |
 | 進捗管理の単位・所要時間 | ⑤⑥ |
 | 通知・履歴の既存データ形式 | ⑥ |
@@ -465,3 +487,4 @@ php database/init.php
 | 日付 | 内容 |
 |---|---|
 | 2026-12-10 | 共通データベース設計案を作成 |
+| 2026-12-11 | ④のレビューを反映し、行動計画・再生成・ステップ制約の設計案を更新 |
