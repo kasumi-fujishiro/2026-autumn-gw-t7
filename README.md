@@ -75,4 +75,5 @@ php -S localhost:8000
 ```bash
 php ai-suggest/tests/free_time_test.php
 php ai-suggest/tests/suggestion_repository_test.php
+php ai-suggest/tests/recommended_steps_test.php
 ```

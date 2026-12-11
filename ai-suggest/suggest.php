@@ -54,7 +54,7 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
       <section class="card card-first-step">
         <span class="badge"><?= $first_step['minutes'] ?>分 ・ <?= escape_html(step_type_label($first_step['type'])) ?></span>
         <p class="card-title"><?= escape_html($first_step['title']) ?></p>
-        <p class="card-sub"><?= escape_html($suggestion['first_step_reason']) ?></p>
+        <p class="card-sub"><?= escape_html($first_step['reason']) ?></p>
       </section>
 
       <p class="section-label">今の空き時間</p>
