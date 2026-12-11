@@ -96,6 +96,7 @@ function is_step_type_allowed(string $step_type, string $ride_style): bool
 
 /**
  * 取り決めた形（カード1枚分）にする。途中のステップは、①で「残り○分」と出せるよう残り時間を minutes に入れる。
+ * 残り時間が未設定・NULL のときは、共通DB設計に合わせて予定の分数（minutes）を使う。
  */
 function build_recommended_step(array $suggestion, array $step): array
 {
@@ -105,7 +106,7 @@ function build_recommended_step(array $suggestion, array $step): array
         'task_title' => $suggestion['task_title'],
         'step_id' => $step['step_id'],
         'step_title' => $step['title'],
-        'minutes' => $is_in_progress ? $step['remaining_minutes'] : $step['minutes'],
+        'minutes' => $is_in_progress ? ($step['remaining_minutes'] ?? $step['minutes']) : $step['minutes'],
         'type' => $step['type'],
         'reason' => $step['reason'],
         'status' => $step['status'],
