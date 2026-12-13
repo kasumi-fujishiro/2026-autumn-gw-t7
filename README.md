@@ -71,7 +71,43 @@ PHPの開発用サーバーは、DB_PATHを設定したターミナルから起�
 
 詳細な動作環境・初期化・接続方法・テストの実行方法は [database/README.md](database/README.md) を参照する。
 
-現時点では共通DB基盤のみを実装しており、各担当の既存機能との接続は段階的に行う。
+現時点では共通DB基盤および匿名セッション基盤を実装しており、各担当の既存機能との接続は段階的に行う。
+
+### 共通セッション・ユーザー識別の利用
+
+ログイン機能を使用せず、PHPセッションによって匿名ユーザーを識別する。
+
+共通DBの初期設定に加え、以下を実行する。
+
+```bash
+mkdir -p -m 700 "$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+export SESSION_SAVE_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+```
+
+保存先はリポジトリおよびWeb公開範囲の外に配置し、権限を700に設定する。
+
+共通DBとセッションの環境変数を設定したターミナルからPHPサーバーを起動する。
+
+各機能では、画面出力およびDBトランザクションの開始前にcommon/user.phpのgetCurrentUserId()を呼び出す。
+
+有効期限は最終利用から30日とし、継続利用時に延長する。
+
+各担当の既存セッション処理との統合や、データの所有者確認は後続の実装で対応する。
+
+詳細は [common/README.md](common/README.md) を参照する。
+
+共通セッションのテストはリポジトリのルートから実行する。
+
+```bash
+php common/tests/test_session.php
+php common/tests/test_user.php
+php common/tests/test_expiration.php
+php common/tests/test_web_security.php
+```
+
+共通セッション基盤の自動テストは116件成功、失敗0件を確認済み。
+
+共通DB・セッションの環境変数は現在の実装では.envから自動読み込みしない。APIキーなどの秘密情報を含む設定ファイルはWeb公開範囲に配置しない。
 
 
 ## ドキュメント
@@ -81,6 +117,7 @@ PHPの開発用サーバーは、DB_PATHを設定したターミナルから起�
 - [docs/decisions.md](docs/decisions.md) — 全員で統一する事項（技術・デザイン・DB）の決定記録
 - [docs/database-design.md](docs/database-design.md) — 共通データベースの設計書
 - [database/README.md](database/README.md) — 共通DBの初期設定・接続方法・テスト手順
+- [common/README.md](common/README.md) — 共通セッション・匿名ユーザー識別の設定・利用方法・テスト手順
 
 ## ④AI行動提案（ai-suggest）の動かし方
 
