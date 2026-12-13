@@ -22,6 +22,35 @@ function todoGetTasks(int $userId): array
     return $stmt->fetchAll();
 }
 
+// ホーム表示用に未完了タスクを最大3件取得する
+function todoGetPreviewTasks(int $userId): array
+{
+    $pdo = getCommonPdo();
+
+    $stmt = $pdo->prepare(
+        "SELECT id, title, deadline, priority, status
+         FROM tasks
+         WHERE user_id = :user_id
+           AND deleted_at IS NULL
+           AND status IN ('pending', 'in_progress')
+         ORDER BY
+             CASE priority
+                 WHEN 'high' THEN 1
+                 WHEN 'medium' THEN 2
+                 WHEN 'low' THEN 3
+             END ASC,
+             CASE WHEN deadline IS NULL THEN 1 ELSE 0 END ASC,
+             deadline ASC,
+             id ASC
+         LIMIT 3"
+    );
+
+    $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $stmt->fetchAll();
+}
+
 // 所有者が一致する有効なタスクだけを取得する
 function todoGetTask(int $userId, int $taskId): ?array
 {

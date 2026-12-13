@@ -234,3 +234,56 @@ php todo/tests/test_persistence.php
 - UIデザインの統一
 - アプリ全体の運用・監視方針への対応
 - 公開運用前のセキュリティ検証
+
+## ホーム画面向けタスク取得
+
+ホーム画面では、登録済みの未完了タスクを最大3件取得できる。
+
+リポジトリ直下のhome.phpから利用する場合：
+
+```php
+require_once __DIR__ . '/common/user.php';
+require_once __DIR__ . '/todo/repository.php';
+
+$userId = getCurrentUserId();
+$previewTasks = todoGetPreviewTasks($userId);
+```
+
+ユーザーIDはサーバー側の共通セッションから取得する。
+共通セッションの初期化はHTML出力前に行い、
+既存のセッション処理との統合は①担当者と確認する。
+
+URLやフォームから取得したユーザーIDは使用しない。
+
+取得項目：
+
+| 項目 | 内容 |
+|---|---|
+| id | タスクID |
+| title | タスク名 |
+| deadline | 締切のUnixタイムスタンプ（未設定はNULL） |
+| priority | high / medium / low |
+| status | pending / in_progress |
+
+取得条件：
+
+- 現在のユーザー本人のタスクのみ
+- 完了済み・論理削除済みのタスクを除外
+- 優先度の高い順
+- 同じ優先度では締切の早い順
+- 締切未設定は同じ優先度の最後
+- 条件が同じ場合は登録順
+- 最大3件、該当なしの場合は空配列
+
+画面出力時はhtmlspecialcharsによるエスケープを行う。
+締切の表示にはAsia/Tokyoを使用する。
+
+ホーム画面への組み込みや表示順の最終決定は
+①担当者と確認した上で行う。
+既存のToDo一覧取得処理には影響しない。
+
+専用テスト：
+
+```bash
+php todo/tests/test_preview.php
+```
