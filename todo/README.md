@@ -1,4 +1,3 @@
-
 # ToDoリスト
 
 ## 概要
@@ -19,22 +18,42 @@
 - スマートフォン向けのレスポンシブデザイン
 - ホーム・AI行動提案画面に合わせた配色・カードデザイン
 - ホーム画面とToDo画面の相互遷移
+- 共通SQLiteデータベースへの永続化
+- 共通匿名セッションによるユーザー識別
+- ユーザーごとのタスクの分離
+- タスクの論理削除
 
 ## 動作環境
 
 - PHP 8.0以上
 - mbstring拡張機能
+- PDO・PDO_SQLite拡張機能
+- SQLite
 - Webブラウザ
 
-現時点ではフレームワークやデータベースを使用していません。
+フレームワークは使用していません。
 
 ## 起動方法
 
 リポジトリのルートディレクトリで以下を実行します。
 
 ```bash
+mkdir -p -m 700 "$HOME/Desktop/2026-autumn-gw-t7-data"
+mkdir -p -m 700 "$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+
+export DB_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/app.sqlite"
+export SESSION_SAVE_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+
+php database/init.php
 php -S localhost:8000
 ```
+
+DBとセッションの保存先は、リポジトリおよびWeb公開範囲の外に配置してください。
+
+詳細は以下を参照してください。
+
+- [共通DBの利用方法](../database/README.md)
+- [共通セッションの利用方法](../common/README.md)
 
 ブラウザで以下のURLにアクセスします。
 
@@ -44,8 +63,6 @@ php -S localhost:8000
 ホーム画面の「ToDo追加」ボタンからToDo画面へ移動できます。
 ToDo画面のヘッダーにある「ホーム」リンクからホーム画面へ戻ることができます。
 
-ホーム画面との相互遷移を利用する場合は、リポジトリのルートディレクトリからPHPサーバーを起動してください。
-
 ## ファイル構成
 
 ```text
@@ -53,21 +70,27 @@ todo/
 ├── README.md
 ├── index.php
 ├── functions.php
+├── repository.php
 ├── style.css
 └── tests/
     ├── test_helpers.php
     ├── test_todo.php
     ├── test_validation.php
-    └── test_input.php
+    ├── test_input.php
+    ├── test_repository.php
+    └── test_persistence.php
 ```
 
 - index.php：画面表示・入力フォーム
-- functions.php：登録・編集・削除・入力値検証
+- functions.php：リクエスト処理・入力値検証・表示用データ変換
+- repository.php：共通DBを利用したタスクの取得・登録・編集・論理削除
 - style.css：ToDo画面のスタイル
-- test_helpers.php：テスト用の共通処理
+- test_helpers.php：HTTPテスト用の共通処理
 - test_todo.php：基本機能のテスト
 - test_validation.php：入力値・セキュリティのテスト
 - test_input.php：入力形式・改行処理のテスト
+- test_repository.php：DB操作・所有者確認のテスト
+- test_persistence.php：HTTP経由の永続化・サーバー再起動のテスト
 
 ## 入力仕様
 
@@ -78,22 +101,72 @@ todo/
 | 締切 | 任意 | YYYY-MM-DD形式 |
 | 優先度 | 必須 | 高・中・低（初期値：中） |
 
-締切は内部でDateTimeImmutable型として保持します。
-未設定の場合はnullとして保持します。
+締切は日本時間（Asia/Tokyo）の午前0時を基準としたUNIXタイムスタンプとしてDBに保存します。
+未設定の場合はNULLとして保存します。
+
+## データベースとの連携
+
+共通DBのusersテーブルとtasksテーブルを使用します。
+
+- タスクID：DBが発行する正の整数
+- ユーザーID：共通匿名セッションから取得
+- タスク名：title
+- 詳細・目的：memo
+- 締切：deadline
+- 優先度：priority
+- 進捗状態：status
+- 登録日時：created_at
+- 更新日時：updated_at
+- 削除日時：deleted_at
+
+新規タスクの進捗状態はpendingとします。
+タスク編集時は既存の進捗状態を維持します。
+
+削除時はレコードを物理的に削除せず、deleted_atを設定します。
+削除済みタスクは一覧表示・取得・編集・再削除の対象外とします。
 
 ## セキュリティ対策
 
 - サーバー側での入力値検証
 - CSRFトークンによるリクエストの検証
 - HTMLエスケープによるXSS対策
-- セッション内でのタスクIDの照合
+- 共通匿名セッションによるユーザー識別
+- ユーザーIDとタスクIDによる所有者確認
+- プリペアドステートメントによるSQL操作
 - 不正な入力データ型の拒否
 - 不正なUTF-8文字列の拒否
+- 不正なタスクIDの拒否
 - POST処理後のリダイレクトによる二重登録防止
+
+公開運用前の追加セキュリティ検証はIssue #25で管理します。
 
 ## テスト方法
 
-PHPサーバーを起動した状態で、別のターミナルから以下を実行します。
+### HTTP基本テスト
+
+通常の開発用DBにテストデータを登録しないよう、専用の一時環境を使用してください。
+
+ポート8000で別のサーバーが起動している場合は、先に停止してください。
+
+ターミナル1で以下を実行します。
+
+```bash
+(
+    set -e
+
+    TEST_DIR="$(mktemp -d)"
+    chmod 700 "$TEST_DIR"
+    mkdir -m 700 "$TEST_DIR/sessions"
+
+    export DB_PATH="$TEST_DIR/app.sqlite"
+    export SESSION_SAVE_PATH="$TEST_DIR/sessions"
+
+    php database/init.php
+    php -S localhost:8000
+)
+```
+
+別のターミナルで以下を実行します。
 
 ```bash
 php todo/tests/test_todo.php
@@ -101,33 +174,45 @@ php todo/tests/test_validation.php
 php todo/tests/test_input.php
 ```
 
-### テスト結果（2026年12月10日）
+テスト終了後はサーバーを停止してください。
+この手順で作成した一時環境は自動削除されません。
+
+### DB・永続化テスト
+
+以下のテストは専用の一時DBを自動作成し、終了時に後片付けを行います。
+事前にPHPサーバーを起動する必要はありません。
+
+```bash
+php todo/tests/test_repository.php
+php todo/tests/test_persistence.php
+```
+
+### テスト結果（2026年12月13日）
 
 | テスト | 成功 | 失敗 |
 | --- | ---: | ---: |
 | 基本機能 | 18 | 0 |
 | 入力値・セキュリティ | 26 | 0 |
 | 入力形式・改行処理 | 14 | 0 |
-| 合計 | 58 | 0 |
+| DB操作・所有者確認 | 35 | 0 |
+| HTTP永続化 | 19 | 0 |
+| 合計 | 112 | 0 |
 
 ## 現在の実装について
 
-現段階では、ToDo機能を単独で動作確認できるように仮実装しています。
-
-- タスクはPHPのセッションに一時保存
-- タスクIDはランダムな32桁の16進数文字列
-- UIはスマートフォン向けに実装し、ホーム・AI行動提案画面のデザインに合わせている
+- タスクは共通SQLiteデータベースに保存する
+- 共通匿名セッションによってユーザーを識別する
+- PHPサーバーの再起動後も保存データを利用できる
+- 匿名セッションの有効期限は最終利用から30日
+- 旧セッションに保存されたタスクの移行・削除は行わない
+- 旧セッションのタスクは新しいToDo画面には表示されない
 - ホーム画面との画面遷移は実装済み
-- データベース接続・共通認証は未実装
 - 他の担当機能とのデータ連携は未実装
 
 ## 今後の対応
 
-チームで共通仕様を確認したうえで、以下の対応を行います。
-
-- データベースへの接続
-- タスクID・データ構造の統一
-- 共通認証との連携
 - 他の担当機能とのデータ連携
+- ホーム画面へのタスク情報の反映
 - UIデザインの統一
 - アプリ全体の運用・監視方針への対応
+- 公開運用前のセキュリティ検証

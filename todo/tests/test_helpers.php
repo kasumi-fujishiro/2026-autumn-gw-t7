@@ -63,7 +63,7 @@ function todoTestRequest(
         }
 
         if (preg_match(
-            '/^Set-Cookie:\s*(TODO_PREVIEW_SESSION=[^;]+)/i',
+            '/^Set-Cookie:\s*(FIRSTSTEPSESSION=[^;]+)/i',
             $header,
             $matches
         )) {
@@ -114,7 +114,7 @@ function todoTestGetCsrfToken(array $response): string
 function todoTestGetTaskId(array $response): string
 {
     preg_match(
-        '/\?edit=([a-f0-9]{32})/',
+        '/\?edit=([1-9][0-9]*)/',
         $response['body'],
         $matches
     );

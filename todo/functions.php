@@ -1,38 +1,11 @@
 <?php
+
+require_once __DIR__ . '/../common/user.php';
+require_once __DIR__ . '/repository.php';
+
 const TODO_TITLE_MAX_LENGTH = 200;
 const TODO_DESCRIPTION_MAX_LENGTH = 2000;
 const TODO_CSRF_TOKEN_BYTES = 32;
-const TODO_TASK_ID_BYTES = 16;
-
-session_name('TODO_PREVIEW_SESSION');
-session_set_cookie_params([
-    'httponly' => true,
-    'samesite' => 'Lax'
-]);
-session_start();
-
-if (!isset($_SESSION['todo_tasks'])) {
-    $_SESSION['todo_tasks'] = [];
-}
-
-if (!isset($_SESSION['todo_csrf_token'])) {
-    $_SESSION['todo_csrf_token'] = bin2hex(
-        random_bytes(TODO_CSRF_TOKEN_BYTES)
-    );
-}
-
-$errors = [];
-
-$title = '';
-$description = '';
-$deadline = '';
-$priority = 'medium';
-
-$priorities = [
-    'high' => '高',
-    'medium' => '中',
-    'low' => '低'
-];
 
 function todoEscape(string $value): string
 {
@@ -92,7 +65,8 @@ function todoParseDeadline(string $value): ?DateTimeImmutable
 
     $date = DateTimeImmutable::createFromFormat(
         '!Y-m-d',
-        $value
+        $value,
+        new DateTimeZone('Asia/Tokyo')
     );
 
     if (!$date || $date->format('Y-m-d') !== $value) {
@@ -110,161 +84,206 @@ function todoFormatDeadline(?DateTimeImmutable $date): string
         : '';
 }
 
-// データを変更する前にリクエストを検証する
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!hash_equals(
-        $_SESSION['todo_csrf_token'],
-        todoInput('csrf_token')
-    )) {
-        http_response_code(403);
-        exit('不正なリクエストです。');
+// DBの整数IDとして扱える値だけを受け付ける
+function todoParseTaskId(string $value): ?int
+{
+    if (!preg_match('/\A[1-9][0-9]*\z/', $value)) {
+        return null;
     }
 
-    if (todoHasInvalidInputType()) {
-        http_response_code(422);
-        exit('入力データの形式が正しくありません。');
+    $id = filter_var($value, FILTER_VALIDATE_INT);
+
+    return $id === false ? null : $id;
+}
+
+// DBの値を既存画面のデータ形式に合わせる
+function todoFormatTask(array $task): array
+{
+    return [
+        'id' => (string) $task['id'],
+        'title' => $task['title'],
+        'description' => $task['memo'] ?? '',
+        'deadline' => $task['deadline'] === null
+            ? null
+            : (new DateTimeImmutable('@' . $task['deadline']))
+                ->setTimezone(new DateTimeZone('Asia/Tokyo')),
+        'priority' => $task['priority']
+    ];
+}
+
+try {
+    $userId = getCurrentUserId();
+
+    if (!isset($_SESSION['todo_csrf_token'])) {
+        $_SESSION['todo_csrf_token'] = bin2hex(
+            random_bytes(TODO_CSRF_TOKEN_BYTES)
+        );
     }
-}
 
-// 既存のタスクを維持するため、旧形式の締切を変換する
-foreach ($_SESSION['todo_tasks'] as $index => $task) {
-    if (is_string($task['deadline'])) {
-        $_SESSION['todo_tasks'][$index]['deadline'] =
-            todoParseDeadline($task['deadline']);
-    }
-}
+    $errors = [];
+    $title = '';
+    $description = '';
+    $deadline = '';
+    $priority = 'medium';
 
-// 編集対象のタスクを取得
-$editingTask = null;
-$editId = $_GET['edit'] ?? '';
+    $priorities = [
+        'high' => '高',
+        'medium' => '中',
+        'low' => '低'
+    ];
 
-if (!is_string($editId)) {
-    http_response_code(400);
-    exit('編集対象の指定が正しくありません。');
-}
+    $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 
-if ($editId !== '') {
-    foreach ($_SESSION['todo_tasks'] as $task) {
-        if ($task['id'] === $editId) {
-            $editingTask = $task;
-            $title = $task['title'];
-            $description = $task['description'];
-            $deadline = todoFormatDeadline($task['deadline']);
-            $priority = $task['priority'];
-            break;
+    // データ変更前にCSRFと入力形式を検証する
+    if ($isPost) {
+        if (!hash_equals(
+            $_SESSION['todo_csrf_token'],
+            todoInput('csrf_token')
+        )) {
+            http_response_code(403);
+            exit('不正なリクエストです。');
+        }
+
+        if (todoHasInvalidInputType()) {
+            http_response_code(422);
+            exit('入力データの形式が正しくありません。');
         }
     }
 
-    if ($editingTask === null
-        && $_SERVER['REQUEST_METHOD'] === 'GET') {
-        http_response_code(404);
-        $errors[] = '編集対象のタスクが見つかりません。';
-    }
-}
+    $editingTask = null;
+    $editId = $_GET['edit'] ?? '';
 
-// タスクの削除処理
-if ($_SERVER['REQUEST_METHOD'] === 'POST'
-    && todoInput('action') === 'delete') {
-
-    $deleteId = todoInput('task_id');
-    $deleted = false;
-
-    foreach ($_SESSION['todo_tasks'] as $index => $task) {
-        if ($task['id'] === $deleteId) {
-            unset($_SESSION['todo_tasks'][$index]);
-            $deleted = true;
-            break;
-        }
+    if (!is_string($editId)) {
+        http_response_code(400);
+        exit('編集対象の指定が正しくありません。');
     }
 
-    if (!$deleted) {
-        http_response_code(404);
-        exit('削除対象のタスクが見つかりません。');
-    }
+    // GETの編集対象は自分のタスクに限定する
+    if (!$isPost && $editId !== '') {
+        $id = todoParseTaskId($editId);
 
-    header('Location: ./', true, 303);
-    exit;
-}
+        $task = $id === null
+            ? null
+            : todoGetTask($userId, $id);
 
-// タスクの登録・編集処理
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $title = todoInput('title');
-    $description = todoInput('description');
-    $deadline = todoInput('deadline');
-    $priority = todoInput('priority');
-
-    if ($title === '') {
-        $errors[] = 'タスク名を入力してください。';
-    }
-
-    if (!mb_check_encoding($title, 'UTF-8')) {
-        $errors[] = 'タスク名に不正な文字が含まれています。';
-    } elseif (todoTextLength($title) > TODO_TITLE_MAX_LENGTH) {
-        $errors[] = 'タスク名が長すぎます。';
-    }
-
-    if (!mb_check_encoding($description, 'UTF-8')) {
-        $errors[] = '詳細・目的に不正な文字が含まれています。';
-    } elseif (
-        todoTextLength($description) > TODO_DESCRIPTION_MAX_LENGTH
-    ) {
-        $errors[] = '詳細・目的が長すぎます。';
-    }
-
-    if (!isset($priorities[$priority])) {
-        $errors[] = '優先度を正しく選択してください。';
-    }
-
-    $deadlineDate = todoParseDeadline($deadline);
-
-    if ($deadline !== '' && $deadlineDate === null) {
-        $errors[] = '締切を正しく入力してください。';
-    }
-
-    if (!empty($errors)) {
-        http_response_code(422);
-    }
-
-    // 現在のセッション内に編集対象が存在するか確認する
-    $taskId = todoInput('task_id');
-    $taskIndex = null;
-
-    if ($taskId !== '') {
-        foreach ($_SESSION['todo_tasks'] as $index => $task) {
-            if ($task['id'] === $taskId) {
-                $taskIndex = $index;
-                break;
-            }
-        }
-
-        if ($taskIndex === null) {
+        if ($task === null) {
             http_response_code(404);
             $errors[] = '編集対象のタスクが見つかりません。';
+        } else {
+            $editingTask = todoFormatTask($task);
+            $title = $editingTask['title'];
+            $description = $editingTask['description'];
+            $deadline = todoFormatDeadline($editingTask['deadline']);
+            $priority = $editingTask['priority'];
         }
     }
 
-    // エラーがなければタスクを保存
-    if (empty($errors)) {
-        $task = [
-            'id' => $taskIndex !== null
-                ? $taskId
-                : bin2hex(random_bytes(TODO_TASK_ID_BYTES)),
-            'title' => $title,
-            'description' => $description,
-            'deadline' => $deadlineDate,
-            'priority' => $priority
-        ];
+    // タスクの論理削除
+    if ($isPost && todoInput('action') === 'delete') {
+        $id = todoParseTaskId(todoInput('task_id'));
 
-        if ($taskIndex !== null) {
-            $_SESSION['todo_tasks'][$taskIndex] = $task;
-        } else {
-            $_SESSION['todo_tasks'][] = $task;
+        if ($id === null || !todoDeleteTask($userId, $id)) {
+            http_response_code(404);
+            exit('削除対象のタスクが見つかりません。');
         }
 
-        // 再読み込みによる二重登録を防止
         header('Location: ./', true, 303);
         exit;
     }
-}
 
-$tasks = $_SESSION['todo_tasks'];
+    // タスクの登録・編集
+    if ($isPost) {
+        $title = todoInput('title');
+        $description = todoInput('description');
+        $deadline = todoInput('deadline');
+        $priority = todoInput('priority');
+
+        if ($title === '') {
+            $errors[] = 'タスク名を入力してください。';
+        }
+
+        if (!mb_check_encoding($title, 'UTF-8')) {
+            $errors[] = 'タスク名に不正な文字が含まれています。';
+        } elseif (todoTextLength($title) > TODO_TITLE_MAX_LENGTH) {
+            $errors[] = 'タスク名が長すぎます。';
+        }
+
+        if (!mb_check_encoding($description, 'UTF-8')) {
+            $errors[] = '詳細・目的に不正な文字が含まれています。';
+        } elseif (
+            todoTextLength($description) > TODO_DESCRIPTION_MAX_LENGTH
+        ) {
+            $errors[] = '詳細・目的が長すぎます。';
+        }
+
+        if (!isset($priorities[$priority])) {
+            $errors[] = '優先度を正しく選択してください。';
+        }
+
+        $deadlineDate = todoParseDeadline($deadline);
+
+        if ($deadline !== '' && $deadlineDate === null) {
+            $errors[] = '締切を正しく入力してください。';
+        }
+
+        if (!empty($errors)) {
+            http_response_code(422);
+        }
+
+        $taskId = todoInput('task_id');
+        $id = null;
+
+        // POSTの編集対象も所有者を確認する
+        if ($taskId !== '') {
+            $id = todoParseTaskId($taskId);
+
+            $task = $id === null
+                ? null
+                : todoGetTask($userId, $id);
+
+            if ($task === null) {
+                http_response_code(404);
+                exit('編集対象のタスクが見つかりません。');
+            }
+
+            $editingTask = todoFormatTask($task);
+        }
+
+        if (empty($errors)) {
+            $timestamp = $deadlineDate?->getTimestamp();
+
+            if ($id === null) {
+                todoCreateTask(
+                    $userId,
+                    $title,
+                    $description,
+                    $timestamp,
+                    $priority
+                );
+            } elseif (!todoUpdateTask(
+                $userId,
+                $id,
+                $title,
+                $description,
+                $timestamp,
+                $priority
+            )) {
+                http_response_code(404);
+                exit('編集対象のタスクが見つかりません。');
+            }
+
+            // 再読み込みによる二重登録を防止する
+            header('Location: ./', true, 303);
+            exit;
+        }
+    }
+
+    $tasks = array_map(
+        'todoFormatTask',
+        todoGetTasks($userId)
+    );
+
+} catch (RuntimeException $e) {
+    http_response_code(500);
+    exit('タスクの処理に失敗しました。');
+}
