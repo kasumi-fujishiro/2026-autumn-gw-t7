@@ -73,6 +73,11 @@ PHP;
         ) !== false;
     }
 
+    $prepared = $prepared && copy(
+        DB_TEST_ROOT . '/migrate.php',
+        $webRoot . '/migrate.php'
+    );
+
     dbTestCheck('検証環境の作成', $prepared);
 
     if (!$prepared) {
@@ -195,6 +200,26 @@ PHP;
 
     dbTestCheck(
         'Web経由でのDB生成防止',
+        !file_exists($dbPath)
+    );
+
+    // Web経由でのマイグレーションを拒否する。
+    $response = dbTestWebRequest(
+        $baseUrl . '/migrate.php'
+    );
+
+    dbTestCheck(
+        'Web経由のマイグレーション拒否',
+        str_contains($response['status'], ' 403 ')
+    );
+
+    dbTestCheck(
+        'マイグレーションのCLI実行要求',
+        $response['body'] === 'CLIから実行してください。'
+    );
+
+    dbTestCheck(
+        'Web経由のマイグレーションによるDB生成防止',
         !file_exists($dbPath)
     );
 

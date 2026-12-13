@@ -64,6 +64,17 @@ export DB_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/app.sqlite"
 php database/init.php
 ```
 
+既存のVersion 1の共通DBを使用する場合は、
+アプリケーションを停止し、バックアップを取得してから、
+同じDB_PATHを指定して以下を実行する。
+
+```bash
+php database/migrate.php
+```
+
+新規DBはVersion 2として初期化されるため、
+マイグレーションは不要。
+
 DBファイルはリポジトリおよびWeb公開範囲の外に配置する。
 保存先は各自の環境に合わせて変更してよい。
 

@@ -23,6 +23,9 @@ database/
   connection.php
   schema.sql
   init.php
+  migrate.php
+  migrations/
+    002_add_ai_tables.sql
   README.md
   tests/
 ```
@@ -30,6 +33,7 @@ database/
 - connection.php：共通DB接続処理
 - schema.sql：テーブル・制約・インデックスの定義
 - init.php：CLI専用のDB初期化処理
+- migrate.php：CLI専用のスキーマ更新処理
 - tests/：DB関連テスト
 
 ## 初期設定
@@ -85,6 +89,28 @@ php database/init.php
 
 既存DBの削除・上書きやダミーデータの登録は行わない。
 
+### 4. 既存DBのスキーマ更新
+
+既存のVersion 1の共通DBを使用する場合は、
+アプリケーションを停止し、バックアップを取得してから、
+同じDB_PATHを指定して以下を実行する。
+
+```bash
+php database/migrate.php
+```
+
+新規DBはVersion 2として初期化されるため、
+マイグレーションは不要。
+
+- 既存データと採番情報を保持する。
+- 更新失敗時はロールバックする。
+- 更新済みDBへの再実行では変更しない。
+- 通常接続時の自動更新は行わない。
+- Web経由の更新は拒否する。
+- SQLiteのJSON関数が利用可能であることを前提とする。
+
+更新SQLはdatabase/migrations/002_add_ai_tables.sqlで管理する。
+
 ## 共通DBへの接続
 
 各担当のPHPファイルから `connection.php` を読み込み、`getCommonPdo()` を使用する。
@@ -124,29 +150,30 @@ DBの保存先などの内部情報を利用者に表示しない。
 
 ## スキーマ
 
-現在のスキーマバージョン：1
+現在のスキーマバージョン：2
 
 ### 実装済みテーブル
 
 | テーブル | 用途 |
 |---|---|
-| users | 匿名ユーザーの管理 |
-| tasks | 共通タスクの管理 |
+| users | ユーザー管理 |
+| tasks | 共通タスク管理 |
+| task_info | AI情報収集結果 |
+| collect_log | 情報収集の実行間隔管理 |
+| task_plans | AI行動計画 |
+| task_steps | 行動ステップ |
 
 ### 今後実装予定のテーブル
 
 | テーブル | 用途 |
 |---|---|
-| task_info | AI情報収集結果 |
-| collect_log | AI情報収集の実行間隔管理 |
-| task_plans | 行動計画 |
-| task_steps | 細分化された行動 |
 | notifications | 通知管理 |
 | progress_history | 進捗履歴 |
 | learning_contents | 学習コンテンツ |
 | learning_history | 学習履歴 |
 
-各担当の要件を確認しながら段階的に追加する。
+③④向けテーブルは実装済みだが、
+各担当機能との接続は後続の作業で対応する。
 
 ## データ管理方針
 
@@ -173,9 +200,11 @@ DBファイルやSQLiteの補助ファイルはGitにコミットしない。
 
 ## 実装範囲
 
-今回の共通DB基盤では、接続処理、初期化処理、users・tasksテーブルを実装する。
+共通DB基盤では、接続・初期化・スキーマ更新処理および6テーブルを実装済みとする。
 
-各担当の既存機能への接続、セッションの共通化、既存データの移行、追加テーブルの実装は別のIssue・PRで対応する。
+共通匿名セッション基盤および②ToDoとの連携は実装済みである。
+その他の担当機能との接続、既存データの移行、
+⑤⑥向けテーブルの追加は別のIssue・PRで対応する。
 
 
 ## テスト
@@ -196,12 +225,14 @@ DBファイルやSQLiteの補助ファイルはGitにコミットしない。
 | ファイル | 検証内容 | テスト件数 |
 |---|---|---:|
 | test_connection.php | DB接続・接続設定・不正な保存先の拒否 | 19 |
-| test_init.php | 初期化・再実行・既存データの保持 | 23 |
+| test_init.php | 初期化・再実行・既存データの保持 | 27 |
 | test_schema.php | テーブル構成・外部キー・各種制約 | 35 |
 | test_transaction.php | コミット・ロールバック・データの整合性 | 18 |
 | test_init_failure.php | 初期化失敗時のファイル削除・既存ファイルの保護 | 8 |
-| test_web_security.php | Web経由の初期化拒否・DB保存先の制限 | 7 |
-| 合計 | | 110 |
+| test_web_security.php | Web経由の初期化・更新拒否・DB保存先の制限 | 10 |
+| test_migration.php | スキーマ更新・データ保持・ロールバック | 25 |
+| test_ai_schema.php | AI向けテーブルの制約・整合性 | 52 |
+| 合計 | | 194 |
 
 test_helpers.phpは各テストで使用する共通処理であり、単独で実行するテストではない。
 
@@ -218,6 +249,8 @@ php database/tests/test_schema.php
 php database/tests/test_transaction.php
 php database/tests/test_init_failure.php
 php database/tests/test_web_security.php
+php database/tests/test_migration.php
+php database/tests/test_ai_schema.php
 ```
 
 まとめて実行する場合：
@@ -232,7 +265,9 @@ for test in \
     test_schema.php \
     test_transaction.php \
     test_init_failure.php \
-    test_web_security.php
+    test_web_security.php \
+    test_migration.php \
+    test_ai_schema.php
 do
     printf '\n===== %s =====\n' "$test"
 
@@ -261,7 +296,36 @@ BASH
 
 共通DBの初期設定やDB_PATHの事前設定は不要。
 
+Version 1の固定スキーマはdatabase/tests/fixtures/schema_v1.sqlに保存する。
+
 ### テスト結果
+
+Version 2のDB関連テストは全8ファイル、194件成功・失敗0件を確認した。
+
+更新時の既存データ保持、異常終了時のロールバック、
+新規DBとのスキーマ一致を確認済みとする。
+
+マイグレーションの同時実行に関する実負荷検証は未実施。
+
+2026年12月13日時点のVersion 2回帰テスト結果：
+
+| 検証対象 | 成功 | 失敗 |
+|---|---:|---:|
+| 共通DB基盤 | 194 | 0 |
+| 共通匿名セッション基盤 | 116 | 0 |
+| ②ToDoリスト | 112 | 0 |
+| ④AI行動提案 | 63 | 0 |
+| ⑤学習コンテンツ | 19 | 0 |
+| 合計 | 504 | 0 |
+
+全23テストファイルが正常終了した。
+テストには専用の一時DB・セッション保存先を使用し、
+通常の開発用DBのマイグレーションは実施していない。
+
+③④の共通DBへの接続、実際のAI API通信、
+同時実行時の実負荷検証は今回の検証範囲外とする。
+
+以下はIssue #22実装時の過去の回帰テスト記録である。
 
 2026年12月12日時点の検証結果（PHP 8.4.8）：
 

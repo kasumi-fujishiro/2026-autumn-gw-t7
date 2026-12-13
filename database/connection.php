@@ -2,8 +2,15 @@
 declare(strict_types=1);
 
 const COMMON_DB_BUSY_TIMEOUT = 5000;
-const COMMON_DB_SCHEMA_VERSION = 1;
-const COMMON_DB_REQUIRED_TABLES = ['users', 'tasks'];
+const COMMON_DB_SCHEMA_VERSION = 2;
+const COMMON_DB_REQUIRED_TABLES = [
+    'users',
+    'tasks',
+    'task_info',
+    'collect_log',
+    'task_plans',
+    'task_steps',
+];
 
 /**
  * DBの保存先を取得し、公開範囲外であることを確認する。

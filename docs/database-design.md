@@ -2,12 +2,12 @@
 
 - 作成日：2026-12-10
 - 最終更新日：2026-12-13
-- 関連Issue：#13、#1、#22、#24、#26
-- 状態：共通DB・匿名セッション基盤および②ToDoとの連携実装済み
+- 関連Issue：#13、#1、#22、#24、#26、#27
+- 状態：共通DB Version 2・匿名セッション・②ToDo連携実装済み
 - 関連ドキュメント：[チームで統一する事項](decisions.md)
 
 共通DBの設計・実装を段階的に進める。
-現在は共通接続処理、初期化処理、users・tasksテーブルおよび匿名セッションによるユーザー識別処理を実装している。
+現在は共通接続・初期化・スキーマ更新処理、6テーブルおよび匿名セッションによるユーザー識別処理を実装している。
 その他のテーブルや各担当間の連携仕様には未確定事項を含む。
 
 ## 実装状況
@@ -16,12 +16,13 @@
 |---|---|
 | 共通DB接続処理 | 実装済み |
 | CLI専用初期化処理 | 実装済み |
+| CLI専用スキーマ更新処理 | 実装済み |
 | users | 実装済み |
 | tasks | 実装済み |
-| task_info | 未実装 |
-| collect_log | 未実装 |
-| task_plans | 未実装 |
-| task_steps | 未実装 |
+| task_info | 実装済み（各機能との接続前） |
+| collect_log | 実装済み（各機能との接続前） |
+| task_plans | 実装済み（各機能との接続前） |
+| task_steps | 実装済み（各機能との接続前） |
 | notifications | 未実装 |
 | progress_history | 未実装 |
 | learning_contents | 未実装 |
@@ -72,7 +73,7 @@ PKは主キー、FKは外部キーを表す。NOT NULLまたはPKの指定がな
 ### 3.1 users（ユーザー管理）
 
 匿名セッション方式によるユーザー識別に使用する。
-テーブルおよび共通セッションとの連携処理は実装済みである。各担当の既存機能との接続は今後実装する。
+テーブルおよび共通セッションとの連携処理は実装済みである。②ToDoとの接続は実装済みであり、その他の機能との接続は今後実装する。
 
 | カラム | 型 | 制約・用途 |
 |---|---|---|
@@ -137,7 +138,7 @@ statusの許容値は現時点の実装に反映しているが、進捗管理�
 | sources | TEXT | 情報源（JSON） |
 | collected_at | INTEGER | NOT NULL、収集日時 |
 
-既存のカラム名を維持する。collected_atは既存のTEXTからINTEGERへの変更を提案する。
+既存のカラム名を維持する。collected_atは共通DBではINTEGERとして実装する。
 
 同じタスクに対する複数回の収集結果を保持できる構造とする。
 
@@ -166,9 +167,9 @@ statusの許容値は現時点の実装に反映しているが、進捗管理�
 
 | カラム | 型 | 制約・用途 |
 |---|---|---|
-| id | INTEGER | PK、AUTOINCREMENT（提案） |
+| id | INTEGER | PK、AUTOINCREMENT |
 | task_id | INTEGER | FK → tasks.id、NOT NULL |
-| direction | TEXT | NOT NULL（提案）、今後の方針 |
+| direction | TEXT | NOT NULL、今後の方針（1〜300文字） |
 | created_at | INTEGER | NOT NULL、作成日時 |
 
 再生成時は新しい計画とステップを登録し、旧計画と旧ステップを保持する。ホームでは最新計画のみを提案対象とする。最新計画の判定はcreated_at DESC, id DESCとする案とする。
@@ -180,7 +181,6 @@ statusの許容値は現時点の実装に反映しているが、進捗管理�
 | カラム | 型 | 制約・用途 |
 |---|---|---|
 | id | INTEGER | PK、AUTOINCREMENT |
-| task_id | INTEGER | FK → tasks.id、NOT NULL（保持するか確認中） |
 | plan_id | INTEGER | FK → task_plans.id、NOT NULL |
 | title | TEXT | NOT NULL、ステップ名 |
 | step_order | INTEGER | NOT NULL、実行順序 |
@@ -196,7 +196,7 @@ type：read / quiz / write / choose
 
 status：new / in_progress / completed
 
-step_orderおよびminutesは1以上、remaining_minutesはNULLまたは0以上かつminutes以下とする。type・status・数値範囲にはCHECK制約を設定し、UNIQUE(plan_id, step_order)で計画内の順序の重複を防止する。
+step_orderは1以上、minutesは1〜120の整数、remaining_minutesはNULLまたは0以上かつminutes以下とする。type・status・数値範囲にはCHECK制約を設定し、UNIQUE(plan_id, step_order)で計画内の順序の重複を防止する。
 
 ①④の合意済み連携仕様に合わせ、idをstep_id、titleをstep_titleとして返す。reasonは返却時に文字列とする。
 
@@ -206,7 +206,7 @@ completedのステップはホームのおすすめ行動の対象外とする�
 
 directionはtask_plansに保存し、first_step_reasonはステップごとのreasonに置き換える。
 
-task_idを直接保持せずtask_plans経由で取得する案を④に確認する。両方を保持する場合は所属タスクの一致を保証する。全ステップ完了時のタスクの状態更新は⑤⑥と確認する。
+現時点ではtask_idを直接保持せずtask_plans経由で取得する。正式な仕様は④に確認する。両方を保持する場合は所属タスクの一致を保証する。全ステップ完了時のタスクの状態更新は⑤⑥と確認する。
 
 ### 3.7 notifications（通知管理）
 
@@ -360,7 +360,7 @@ common/session.phpでセッションの設定・初期化・Cookie更新を行�
 
 ### 5.2 既存機能との統合・残課題
 
-現在の①と②のセッション設定が異なるため、今回の実装では既存機能を変更せず、統合方法は別途確認する。
+②ToDoは共通セッションに接続済みである。①およびその他の担当機能との統合方法は別途確認する。
 
 各機能の所有者確認・CSRF対策は、共通セッション基盤とは別に実装する。
 
@@ -393,7 +393,7 @@ DBへのユーザー登録とセッションファイルへの保存は単一の
 
 ToDo一覧、ホーム、AI情報収集、行動提案などの通常処理では、deleted_at IS NULLを条件として削除済みタスクを除外する。
 
-論理削除用のカラムは実装済みであり、各機能での削除処理および取得条件はDB連携時に実装する。
+②ToDoの論理削除処理および取得条件は実装済みであり、その他の機能はDB連携時に対応する。
 
 関連通知・履歴の扱い、データの保持期間、完全削除方法はチームで確認する。
 
@@ -419,8 +419,8 @@ AI情報収集の完了時にも、対象タスクが有効であることを確
 | テーブル | 対象カラム |
 |---|---|
 | tasks | user_id, deleted_at |
-| task_info | task_id, collected_at |
-| task_plans | task_id, created_at, id |
+| task_info | task_id, collected_at DESC, id DESC |
+| task_plans | task_id, created_at DESC, id DESC |
 | task_steps | plan_id, step_order（UNIQUE制約で対応） |
 | notifications | user_id, is_read, created_at |
 | progress_history | task_id, recorded_at |
@@ -438,6 +438,9 @@ database/
   connection.php
   schema.sql
   init.php
+  migrate.php
+  migrations/
+    002_add_ai_tables.sql
   README.md
   tests/
 ```
@@ -448,7 +451,7 @@ database/
 - README.md：共通DBの設定・初期化・接続方法
 - tests/：DB関連テスト
 
-スキーマ更新が必要になった段階でmigrations/を追加する。
+migrate.phpはCLI専用の更新処理とし、migrations/でバージョンごとの更新SQLを管理する。
 
 既存の各担当のディレクトリ構成は維持する。
 
@@ -522,11 +525,27 @@ php database/init.php
 
 スキーマバージョンはPRAGMA user_versionで管理する。
 
-現在のスキーマバージョンは1とし、users・tasksテーブルを対象とする。
+現在のスキーマバージョンは2とし、実装済みの6テーブルを対象とする。
 
 既存DBのスキーマバージョンが一致しない場合や必須テーブルが存在しない場合は、接続を拒否する。
 
-今後テーブルを追加・変更する場合は、既存データを保持するためのスキーマ更新処理を別途実装する。
+既存のVersion 1の共通DBを使用する場合は、
+アプリケーションを停止し、バックアップを取得してから、
+同じDB_PATHを指定して以下を実行する。
+
+```bash
+php database/migrate.php
+```
+
+新規DBはVersion 2として初期化されるため、
+マイグレーションは不要。
+
+更新処理はBEGIN IMMEDIATEによるトランザクション内で行う。
+外部キーとDB整合性を確認してからコミットし、
+失敗時はロールバックする。
+
+未対応バージョンや必須テーブルが欠損したDBの更新は拒否する。
+通常接続時の自動更新は行わない。
 
 環境構築手順はdatabase/README.mdおよび.env.exampleを参照する。
 
@@ -620,6 +639,21 @@ Issue #26では、②ToDoリストを共通DBおよび匿名セッション基�
 
 HTTPSの検証はサーバー変数による模擬検証であり、実際のTLS通信は未検証である。
 
+### Issue #27の実装・検証結果
+
+- Version 1から2へのマイグレーションを実装した。
+- ③④向けの4テーブルを追加した。
+- 追加テーブルの外部キー削除制約はRESTRICTとする。
+- key_points・sourcesはJSON配列またはNULLとする。
+- directionは1〜300文字、ステップのtitleは1〜100文字とする。
+- reasonは200文字以下またはNULLとする。
+- remaining_minutesはNULLまたは0〜minutesとする。
+- 最新の収集結果・計画は日時とIDの降順で判定する。
+- task_stepsの所属タスクは暫定的にplan_id経由で取得する。
+- DB関連自動テスト194件成功、失敗0件を確認した。
+- 各担当機能との接続および担当者による仕様確認は未完了。
+- 他担当の既存DBや通常の開発用DBは更新していない。
+
 ## 10. チームで確認する事項
 
 | 確認事項 | 関連担当 |
@@ -650,3 +684,4 @@ HTTPSの検証はサーバー変数による模擬検証であり、実際のTLS
 | 2026-12-11 | 共通DB基盤の実装（#22）に伴い、users・tasksの制約、接続・初期化仕様、環境設定および実装状況を更新 |
 | 2026-12-13 | 匿名セッション基盤の実装（#24）に伴い、ユーザー識別・有効期限・Cookie・保存先・テスト仕様および実装状況を更新 |
 | 2026-12-13 | ②ToDoの共通DB・匿名セッション連携（#26）に伴い、永続化・所有者確認・論理削除および実装状況を更新 |
+| 2026-12-13 | ③④向けテーブルとVersion 2へのマイグレーションを実装（#27） |
