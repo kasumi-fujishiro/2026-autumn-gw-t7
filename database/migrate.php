@@ -11,6 +11,7 @@ require_once __DIR__ . '/connection.php';
 // バージョンごとの更新SQLを管理する。
 const COMMON_DB_MIGRATIONS = [
     2 => '002_add_ai_tables.sql',
+    3 => '003_add_learning_notify_tables.sql',
 ];
 
 $pdo = null;
@@ -82,7 +83,18 @@ try {
          WHERE type = 'table' AND name = :name"
     );
 
-    foreach (['users', 'tasks'] as $table) {
+    $requiredTables = ['users', 'tasks'];
+
+    if ($currentVersion >= 2) {
+        $requiredTables = array_merge($requiredTables, [
+            'task_info',
+            'collect_log',
+            'task_plans',
+            'task_steps',
+        ]);
+    }
+
+    foreach ($requiredTables as $table) {
         $statement->execute(['name' => $table]);
 
         if ((int) $statement->fetchColumn() !== 1) {

@@ -40,10 +40,12 @@ mkdir -p -m 700 "$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
 export DB_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/app.sqlite"
 export SESSION_SAVE_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
 
+# 新規DBまたはVersion 3のDBの場合のみ実行
+# Version 1・2の既存DBの場合は実行せず、下記の更新手順へ進む
 php database/init.php
 ```
 
-既存のVersion 1の共通DBを使用する場合は、
+既存のVersion 1またはVersion 2の共通DBを使用する場合は、
 アプリケーションを停止し、バックアップを取得してから、
 同じDB_PATHを指定して以下を実行する。
 
@@ -51,7 +53,7 @@ php database/init.php
 php database/migrate.php
 ```
 
-新規DBはVersion 2として初期化されるため、
+新規DBはVersion 3として初期化されるため、
 マイグレーションは不要。
 
 保存先は各自の環境に合わせて変更してよい。

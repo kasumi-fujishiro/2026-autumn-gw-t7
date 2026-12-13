@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const COMMON_DB_BUSY_TIMEOUT = 5000;
-const COMMON_DB_SCHEMA_VERSION = 2;
+const COMMON_DB_SCHEMA_VERSION = 3;
 const COMMON_DB_REQUIRED_TABLES = [
     'users',
     'tasks',
@@ -10,6 +10,10 @@ const COMMON_DB_REQUIRED_TABLES = [
     'collect_log',
     'task_plans',
     'task_steps',
+    'notifications',
+    'progress_history',
+    'learning_contents',
+    'learning_history',
 ];
 
 /**

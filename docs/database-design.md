@@ -2,13 +2,13 @@
 
 - 作成日：2026-12-10
 - 最終更新日：2026-12-13
-- 関連Issue：#13、#1、#22、#24、#26、#27
-- 状態：共通DB Version 2・匿名セッション・②ToDo連携実装済み
+- 関連Issue：#13、#1、#22、#24、#26、#27、#28
+- 状態：共通DB Version 3・匿名セッション・②ToDo連携実装済み
 - 関連ドキュメント：[チームで統一する事項](decisions.md)
 
 共通DBの設計・実装を段階的に進める。
-現在は共通接続・初期化・スキーマ更新処理、6テーブルおよび匿名セッションによるユーザー識別処理を実装している。
-その他のテーブルや各担当間の連携仕様には未確定事項を含む。
+現在は共通接続・初期化・スキーマ更新処理、10テーブルおよび匿名セッションによるユーザー識別処理を実装している。
+各担当間の連携仕様および一部のテーブル仕様には未確定事項を含む。
 
 ## 実装状況
 
@@ -23,10 +23,10 @@
 | collect_log | 実装済み（各機能との接続前） |
 | task_plans | 実装済み（各機能との接続前） |
 | task_steps | 実装済み（各機能との接続前） |
-| notifications | 未実装 |
-| progress_history | 未実装 |
-| learning_contents | 未実装 |
-| learning_history | 未実装 |
+| notifications | 実装済み（⑥との接続前） |
+| progress_history | 実装済み（⑥との接続前） |
+| learning_contents | 暫定仕様を実装済み（⑤との接続前） |
+| learning_history | 暫定仕様を実装済み（⑤との接続前） |
 | 匿名セッション基盤 | 実装済み |
 | 各機能のセッション共通化 | ②ToDo実装済み・その他未実装 |
 | 各機能とのDB連携 | ②ToDo実装済み・その他未実装 |
@@ -66,7 +66,7 @@ SQLiteの型特性を考慮し、必要な項目についてはCHECK制約およ
 
 ## 3. テーブル設計
 
-以下は設計候補であり、すべてのテーブルを一度に実装することを前提としない。
+以下はVersion 3で実装済みのテーブル設計であり、一部に暫定仕様を含む。
 
 PKは主キー、FKは外部キーを表す。NOT NULLまたはPKの指定がない項目は、原則としてNULLを許容する案とする。
 
@@ -210,81 +210,114 @@ directionはtask_plansに保存し、first_step_reasonはステップごとのre
 
 ### 3.7 notifications（通知管理）
 
-⑥の既存通知機能を共通DBに移行する場合に使用する。
+Version 3で実装済み。⑥との接続は未実装。
 
 | カラム | 型 | 制約・用途 |
 |---|---|---|
-| id | TEXT | PK、NOT NULL、既存の通知ID形式を維持 |
+| id | TEXT | PK、NOT NULL、空文字不可 |
 | user_id | INTEGER | FK → users.id、NOT NULL |
 | task_id | INTEGER | FK → tasks.id、NULL可 |
-| title | TEXT | NOT NULL、通知タイトル |
-| summary | TEXT | NOT NULL、通知内容 |
-| source_type | TEXT | 通知元 |
-| target_url | TEXT | 遷移先 |
-| is_read | INTEGER | NOT NULL、初期値0 |
+| title | TEXT | NOT NULL、空文字不可 |
+| summary | TEXT | NOT NULL、空文字不可 |
+| source_type | TEXT | 通知元、NULL可 |
+| target_url | TEXT | 遷移先、NULL可 |
+| is_read | INTEGER | NOT NULL、0または1、初期値0 |
 | created_at | INTEGER | NOT NULL、通知日時 |
 
-is_readは0または1とする。
+task_idが存在する場合は、通知とタスクの所有者を一致させる。
 
-APIで返す場合は、既存仕様に合わせてbooleanに変換する。日時の返却形式も既存APIとの互換性を維持する。
-
-source_type、target_urlの扱いは⑥と確認する。遷移先については不正なURLへの遷移を防止する。
+APIでのboolean変換、日時の返却形式、
+source_typeの値、target_urlの安全性検証は⑥と確認する。
 
 ### 3.8 progress_history（進捗履歴）
 
-タスクやステップの進捗変更を記録する。
+Version 3で実装済み。⑥との接続は未実装。
 
 | カラム | 型 | 制約・用途 |
 |---|---|---|
-| id | INTEGER | PK |
+| id | INTEGER | PK、AUTOINCREMENT |
 | task_id | INTEGER | FK → tasks.id、NOT NULL |
 | step_id | INTEGER | FK → task_steps.id、NULL可 |
-| title | TEXT | NOT NULL、記録時点の名称 |
-| status | TEXT | NOT NULL、記録時点の状態 |
-| source_type | TEXT | 記録対象の種類 |
-| note | TEXT | 補足情報 |
+| title | TEXT | NOT NULL、空文字不可 |
+| status | TEXT | NOT NULL、pending/in_progress/completed |
+| source_type | TEXT | 記録対象の種類、NULL可 |
+| note | TEXT | 補足情報、NULL可 |
 | recorded_at | INTEGER | NOT NULL、記録日時 |
 
-進捗管理の単位をタスクとするか、ステップとするか、または両方とするかは⑤⑥と確認する。
+step_idが存在する場合は、対象タスクへの所属を確認する。
 
-現在の状態はtasksまたはtask_stepsで管理し、progress_historyは変更履歴として扱う。
+現在の状態はtasksまたはtask_stepsで管理し、
+progress_historyは変更履歴として扱う。
 
-既存JSONのitem_idと既存APIのtask_idの対応についても⑥と確認する。
+task_stepsのnewを履歴上のpendingに対応させる案は暫定とする。
+既存JSONのitem_idとAPIのtask_idの対応も⑥と確認する。
 
-### 3.9 learning_contents（学習コンテンツ・暫定案）
+### 3.9 learning_contents（学習コンテンツ）
 
-⑤の要件確認後に確定する。
+Version 3で暫定仕様を実装済み。⑤との接続は未実装。
 
 | カラム | 型 | 制約・用途 |
 |---|---|---|
-| id | INTEGER | PK |
+| id | INTEGER | PK、AUTOINCREMENT |
 | step_id | INTEGER | FK → task_steps.id、NULL可 |
-| title | TEXT | NOT NULL |
-| content_type | TEXT | NOT NULL、コンテンツの種類 |
-| content | TEXT | NOT NULL、コンテンツ本体 |
-| created_at | INTEGER | NOT NULL |
+| title | TEXT | NOT NULL、空文字不可 |
+| content_type | TEXT | NOT NULL、空文字不可 |
+| content | TEXT | NOT NULL、空文字不可 |
+| created_at | INTEGER | NOT NULL、作成日時 |
 
-クイズ・英単語・ニュース要約などを想定する。
+step_idがNULLの場合は共通教材とする。
+ステップに紐づく場合は、関連タスクの所有者の個人教材とする。
 
-コンテンツの形式、所有者、タスクに関連しない学習コンテンツの扱いは⑤と確認する。
+教材の種類と内部データ形式は⑤と確認する。
 
-### 3.10 learning_history（学習履歴・暫定案）
+### 3.10 learning_history（学習履歴）
 
-⑤の要件確認後に確定する。
+Version 3で暫定仕様を実装済み。⑤との接続は未実装。
 
 | カラム | 型 | 制約・用途 |
 |---|---|---|
-| id | INTEGER | PK |
+| id | INTEGER | PK、AUTOINCREMENT |
 | user_id | INTEGER | FK → users.id、NOT NULL |
 | content_id | INTEGER | FK → learning_contents.id、NOT NULL |
-| result | TEXT | 学習結果 |
-| elapsed_seconds | INTEGER | 学習時間（秒）、NULL可 |
+| result | TEXT | 学習結果、NULL可 |
+| elapsed_seconds | INTEGER | NULLまたは0以上の整数 |
 | started_at | INTEGER | NOT NULL、開始日時 |
-| completed_at | INTEGER | NULL可、完了日時 |
+| completed_at | INTEGER | NULL可、開始日時以上 |
 
-elapsed_secondsはNULLまたは0以上とする。
+個人教材の学習履歴は関連タスクの所有者に限定する。
+共通教材は複数ユーザーが利用できる。
 
-学習結果の形式やprogress_historyとの連携方法は⑤⑥と確認する。
+学習結果の内部形式は固定せず、
+progress_historyとの連携方法を含めて⑤⑥と確認する。
+
+### 3.11 Version 3の整合性制約
+
+追加4テーブルの外部キーはON DELETE RESTRICTとする。
+日時は整数のUnixタイムスタンプで保存する。
+
+文字列の必須項目はNOT NULLとlength(trim(...))で確認する。
+厳密な文字列型やUnicode空白、内部形式の検証はPHP側で行う。
+
+10個のトリガーで以下の整合性を維持する。
+
+| 対象 | 制約 |
+|---|---|
+| notifications | 関連タスクと所有者の一致 |
+| progress_history | ステップとタスクの所属関係 |
+| learning_history | 個人教材と学習者の所有者関係 |
+| tasks | user_idの変更禁止 |
+| task_plans | task_idの変更禁止 |
+| task_steps | plan_idの変更禁止 |
+| learning_contents | 学習履歴がある場合のstep_id変更禁止 |
+
+タスク・計画・ステップの所属変更は禁止する。
+学習履歴のない教材については所属変更を許容する。
+
+通常のタスク編集、計画更新、ステップ完了、
+所属を変更しない教材編集、論理削除は許容する。
+
+所属変更禁止と物理削除制限は暫定仕様とする。
+DBのトリガーは読み取り時のアクセス権限やCSRFを保証しない。
 
 ## 4. ER図（暫定）
 
@@ -428,6 +461,20 @@ AI情報収集の完了時にも、対象タスクが有効であることを確
 
 実際の検索条件や外部キーを考慮し、必要なインデックスを設定する。
 
+### 6.5 Version 3の追加インデックス
+
+| インデックス | 対象カラム |
+|---|---|
+| idx_notifications_user_read | user_id, is_read, created_at DESC |
+| idx_notifications_task | task_id |
+| idx_progress_history_task | task_id, recorded_at DESC, id DESC |
+| idx_progress_history_step | step_id |
+| idx_learning_contents_step | step_id |
+| idx_learning_history_user | user_id, started_at DESC, id DESC |
+| idx_learning_history_content | content_id |
+
+上記7インデックスは実装済みである。
+
 ## 7. DBの配置・接続・初期化
 
 
@@ -441,6 +488,7 @@ database/
   migrate.php
   migrations/
     002_add_ai_tables.sql
+    003_add_learning_notify_tables.sql
   README.md
   tests/
 ```
@@ -506,7 +554,8 @@ DB_PATHは実行開始前に設定し、同一実行内では変更しない。
 
 ### 7.4 初期化・スキーマ更新
 
-DB_PATHを設定した上で、リポジトリのルートから以下のコマンドを実行する。
+新規DBまたはVersion 3のDBの場合は、DB_PATHを設定した上で、リポジトリのルートから以下のコマンドを実行する。
+Version 1・2の既存DBの場合は初期化を実行せず、下記の更新手順へ進む。
 
 ```bash
 php database/init.php
@@ -525,11 +574,11 @@ php database/init.php
 
 スキーマバージョンはPRAGMA user_versionで管理する。
 
-現在のスキーマバージョンは2とし、実装済みの6テーブルを対象とする。
+現在のスキーマバージョンは3とし、実装済みの10テーブルを対象とする。
 
 既存DBのスキーマバージョンが一致しない場合や必須テーブルが存在しない場合は、接続を拒否する。
 
-既存のVersion 1の共通DBを使用する場合は、
+既存のVersion 1またはVersion 2の共通DBを使用する場合は、
 アプリケーションを停止し、バックアップを取得してから、
 同じDB_PATHを指定して以下を実行する。
 
@@ -537,7 +586,7 @@ php database/init.php
 php database/migrate.php
 ```
 
-新規DBはVersion 2として初期化されるため、
+新規DBはVersion 3として初期化されるため、
 マイグレーションは不要。
 
 更新処理はBEGIN IMMEDIATEによるトランザクション内で行う。
@@ -546,6 +595,8 @@ php database/migrate.php
 
 未対応バージョンや必須テーブルが欠損したDBの更新は拒否する。
 通常接続時の自動更新は行わない。
+Version 1から3への更新では、2段階の更新を同一トランザクションで実行する。
+自動バックアップは行わないため、更新前に実行者が取得する。
 
 環境構築手順はdatabase/README.mdおよび.env.exampleを参照する。
 
@@ -654,6 +705,20 @@ HTTPSの検証はサーバー変数による模擬検証であり、実際のTLS
 - 各担当機能との接続および担当者による仕様確認は未完了。
 - 他担当の既存DBや通常の開発用DBは更新していない。
 
+### Issue #28の実装・検証結果
+
+- ⑤⑥向け4テーブルを追加し、全10テーブル構成とした。
+- Version 1から3、Version 2から3への更新を実装した。
+- 連続更新は同一トランザクションで実行する。
+- 7インデックスと10トリガーを追加した。
+- DB関連自動テスト303件成功、失敗0件を確認した。
+- 全26テストファイル、613件成功、失敗0件を確認した。
+- 既存データ・採番情報の保持とロールバックを確認した。
+- 新規DBと更新済みDBのスキーマ一致を確認した。
+- 通常の開発用DBの更新は実施していない。
+- ③④⑤⑥の実接続、API権限確認、同時アクセスは未検証。
+- 共通教材と所属変更制限は担当者との確認が必要。
+
 ## 10. チームで確認する事項
 
 | 確認事項 | 関連担当 |
@@ -685,3 +750,4 @@ HTTPSの検証はサーバー変数による模擬検証であり、実際のTLS
 | 2026-12-13 | 匿名セッション基盤の実装（#24）に伴い、ユーザー識別・有効期限・Cookie・保存先・テスト仕様および実装状況を更新 |
 | 2026-12-13 | ②ToDoの共通DB・匿名セッション連携（#26）に伴い、永続化・所有者確認・論理削除および実装状況を更新 |
 | 2026-12-13 | ③④向けテーブルとVersion 2へのマイグレーションを実装（#27） |
+| 2026-12-13 | ⑤⑥向けテーブルとVersion 3へのマイグレーションを実装（#28） |

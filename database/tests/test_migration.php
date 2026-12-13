@@ -107,7 +107,7 @@ $pdo = null;
 $result = migrationTestRun($oldPath);
 
 dbTestCheck(
-    'Version 1から2への更新',
+    'Version 1から3への連続更新',
     $result['exit_code'] === 0
 );
 
@@ -115,7 +115,7 @@ $pdo = migrationTestOpen($oldPath);
 
 dbTestCheck(
     '更新後のバージョン',
-    migrationTestVersion($pdo) === 2
+    migrationTestVersion($pdo) === 3
 );
 
 dbTestCheck(
@@ -223,8 +223,8 @@ dbTestCheck(
     !file_exists($missingPath)
 );
 
-// Version 1、2それぞれの必須テーブル欠損
-foreach ([1, 2] as $version) {
+// Version 1、2、3それぞれの必須テーブル欠損
+foreach ([1, 2, 3] as $version) {
     $path = $directory . '/missing-table-' . $version . '.sqlite';
 
     $pdo = migrationTestOpen($path);

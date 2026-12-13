@@ -67,7 +67,7 @@ dbTestCheck(
     'スキーマバージョンの設定',
     (int) $pdo->query(
         'PRAGMA user_version'
-    )->fetchColumn() === 2
+    )->fetchColumn() === 3
 );
 
 dbTestCheck(
@@ -95,7 +95,11 @@ foreach ([
     'task_info',
     'collect_log',
     'task_plans',
-    'task_steps'
+    'task_steps',
+    'notifications',
+    'progress_history',
+    'learning_contents',
+    'learning_history'
 ] as $table) {
     dbTestCheck(
         $table . 'テーブルの生成',
