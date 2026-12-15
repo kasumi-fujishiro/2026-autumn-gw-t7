@@ -124,12 +124,59 @@ $invalid['direction'] = str_repeat('あ', 301);
 commonTestCheck('長すぎる計画方針を拒否する',
     !plannerValidatePlan($invalid));
 
+commonTestCheck('未収集の場合はsummaryが空文字列になる',
+    plannerGetTask($pdo, $userA, $taskA)['summary'] === '');
+
+$infoStmt = $pdo->prepare(
+    'INSERT INTO task_info (task_id, summary, collected_at)
+     VALUES (?, ?, ?)'
+);
+
+$infoStmt->execute([$taskA, '古い収集結果', $now - 10]);
+$infoStmt->execute([$taskA, '新しい収集結果', $now]);
+
+commonTestCheck('最新の収集結果を取得できる',
+    plannerGetTask($pdo, $userA, $taskA)['summary']
+        === '新しい収集結果');
+
+$infoStmt->execute([$taskA, '同一秒の最新結果', $now]);
+
+commonTestCheck('同一秒の収集結果はID順で判定する',
+    plannerGetTask($pdo, $userA, $taskA)['summary']
+        === '同一秒の最新結果');
+
+$infoStmt->execute([$taskB, '他人の収集結果', $now + 1]);
+
+commonTestCheck('他人の収集結果が混入しない',
+    plannerGetTask($pdo, $userA, $taskA)['summary']
+        === '同一秒の最新結果');
+
+$infoStmt->execute([$taskA, null, $now + 2]);
+
+commonTestCheck('最新のsummaryがNULLなら空文字列になる',
+    plannerGetTask($pdo, $userA, $taskA)['summary'] === '');
+
 $planId = plannerSavePlan($pdo, $userA, $taskA, $plan, $now);
 
 commonTestCheck('計画を保存できる',
     is_int($planId) && $planId > 0);
 
 $saved = plannerGetLatestPlan($pdo, $userA, $taskA);
+commonTestCheck('締切未設定の計画はdeadlineがNULLになる',
+    array_key_exists('deadline', $saved)
+        && $saved['deadline'] === null);
+
+$deadline = $now + 86400;
+
+$deadlineStmt = $pdo->prepare(
+    'UPDATE tasks SET deadline = ? WHERE id = ?'
+);
+$deadlineStmt->execute([$deadline, $taskA]);
+
+commonTestCheck('最新計画からタスクの締切を取得できる',
+    plannerGetLatestPlan($pdo, $userA, $taskA)['deadline']
+        === $deadline);
+
 $steps = $saved['steps'];
 $stepId = $steps[0]['step_id'];
 

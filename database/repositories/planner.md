@@ -18,6 +18,7 @@ AI行動提案機能が共通SQLiteデータベースを
 
 - users
 - tasks
+- task_info
 - task_plans
 - task_steps
 
@@ -25,10 +26,10 @@ AI行動提案機能が共通SQLiteデータベースを
 
 | 関数 | 用途 |
 | --- | --- |
-| plannerGetTask | 本人のタスク取得 |
+| plannerGetTask | 本人のタスクと最新の収集結果取得 |
 | plannerValidatePlan | 生成計画の形式検証 |
 | plannerSavePlan | 計画とステップの一括保存 |
-| plannerGetLatestPlan | 最新計画の取得 |
+| plannerGetLatestPlan | 締切を含む最新計画の取得 |
 | plannerGetSteps | ステップ一覧の取得 |
 | plannerGetStep | 個別ステップの取得 |
 | plannerGetSuggestions | おすすめ選択用データ取得 |
@@ -108,6 +109,12 @@ $updated = plannerUpdateStepStatus(
 
 ## データ形式
 
+- plannerGetTaskは最新のtask_info.summaryを返す。
+- 未収集または最新のsummaryがNULLの場合は空文字列を返す。
+- 収集結果はcollected_at、idの降順で最新を判定する。
+- plannerGetLatestPlanはタスクのdeadlineも返す。
+- deadlineはUNIXタイムスタンプの整数またはNULLとする。
+
 - DBのidはstep_idとして取得する。
 - DBのstep_orderはorderとして取得する。
 - 日時はUNIXタイムスタンプの整数とする。
@@ -149,6 +156,8 @@ php database/tests/test_planner_repository.php
 独立した一時DBを使用する。
 既存パーサーおよびおすすめ選択処理との互換性、
 所有権、論理削除、保存失敗時のロールバックを検証する。
+最新の収集結果、未収集時の空文字列、
+締切の取得とNULLの扱いも検証する。
 
 ## 未対応事項
 
