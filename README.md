@@ -84,10 +84,12 @@ php ai-suggest/tests/step_generation_prompt_test.php
 ④のAIでの計画づくり（`ai-suggest/lib/plan_generator.php`）は Gemini を使う。APIキーはチーム共通で、リポジトリ直下の `.env` に置く。
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
 
-コピーした `.env` の `GEMINI_API_KEY=` の後ろにAPIキーを書く。`.env` は絶対にコミットしない（`.gitignore` 済み）。
+`-n` は、すでに `.env` があるときに上書きしないための指定。すでに `.env` がある場合は、`.env.example` を見て足りない項目だけを `.env` に書き足す。
+
+`.env` の `GEMINI_API_KEY=` の後ろにAPIキーを書く。`.env` は絶対にコミットしない（`.gitignore` 済み）。
 
 計画づくりのテスト（APIキーなし・通信なしで動く）：
 
