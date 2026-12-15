@@ -13,11 +13,19 @@ function plannerGetTask(
     int $taskId
 ): ?array {
     $stmt = $pdo->prepare(
-        'SELECT id, title, memo, deadline, priority, status
-         FROM tasks
-         WHERE id = :task_id
-           AND user_id = :user_id
-           AND deleted_at IS NULL'
+        'SELECT t.id, t.title, t.memo, t.deadline,
+                t.priority, t.status,
+                COALESCE((
+                    SELECT i.summary
+                    FROM task_info AS i
+                    WHERE i.task_id = t.id
+                    ORDER BY i.collected_at DESC, i.id DESC
+                    LIMIT 1
+                ), \'\') AS summary
+         FROM tasks AS t
+         WHERE t.id = :task_id
+           AND t.user_id = :user_id
+           AND t.deleted_at IS NULL'
     );
 
     $stmt->bindValue(':task_id', $taskId, PDO::PARAM_INT);
@@ -39,7 +47,7 @@ function plannerGetLatestPlan(
 ): ?array {
     $stmt = $pdo->prepare(
         'SELECT p.id AS plan_id, p.task_id,
-                t.title AS task_title,
+                t.title AS task_title, t.deadline,
                 p.direction, p.created_at
          FROM task_plans AS p
          INNER JOIN tasks AS t ON t.id = p.task_id
