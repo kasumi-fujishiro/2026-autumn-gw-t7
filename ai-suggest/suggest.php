@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/html.php';
 require_once __DIR__ . '/lib/free_time.php';
 require_once __DIR__ . '/lib/suggestion_repository.php';
+// 「完了していない最初のステップ」を選ぶ処理は、ホーム向けと同じものを使う
+require_once __DIR__ . '/lib/recommended_steps.php';
 
 const HTTP_STATUS_NOT_FOUND = 404;
 
@@ -16,6 +18,7 @@ if ($suggestion === null) {
     http_response_code(HTTP_STATUS_NOT_FOUND);
     $doable_step_orders = [];
 } else {
+    $next_step = find_next_step($suggestion['steps']);
     $doable_steps = select_steps_within_free_time($suggestion['steps'], $free_time_minutes);
     $doable_step_orders = array_column($doable_steps, 'order');
 }
@@ -44,18 +47,29 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
         <a class="button" href="<?= escape_html($back_url) ?>">タスク選択へ戻る</a>
       </section>
     <?php else: ?>
-      <?php $first_step = $suggestion['steps'][0]; ?>
       <section>
         <h2 class="task-title"><?= escape_html($suggestion['task_title']) ?></h2>
         <p class="deadline">締切 <?= $suggestion['deadline']->format('Y年n月j日') ?></p>
       </section>
 
       <p class="section-label">AIが準備した最初の一歩</p>
-      <section class="card card-first-step">
-        <span class="badge"><?= $first_step['minutes'] ?>分 ・ <?= escape_html(step_type_label($first_step['type'])) ?></span>
-        <p class="card-title"><?= escape_html($first_step['title']) ?></p>
-        <p class="card-sub"><?= escape_html($first_step['reason']) ?></p>
-      </section>
+      <?php if ($next_step === null): ?>
+        <section class="card">
+          <p class="card-title">すべてのステップが完了しました 🎉</p>
+        </section>
+      <?php elseif ($next_step['status'] === STEP_STATUS_IN_PROGRESS): ?>
+        <section class="card card-first-step is-resume">
+          <span class="badge">続きから・残り<?= minutes_left_for_step($next_step) ?>分 ・ <?= escape_html(step_type_label($next_step['type'])) ?></span>
+          <p class="card-title"><?= escape_html($next_step['title']) ?></p>
+          <p class="card-sub"><?= escape_html($next_step['reason']) ?></p>
+        </section>
+      <?php else: ?>
+        <section class="card card-first-step">
+          <span class="badge"><?= $next_step['minutes'] ?>分 ・ <?= escape_html(step_type_label($next_step['type'])) ?></span>
+          <p class="card-title"><?= escape_html($next_step['title']) ?></p>
+          <p class="card-sub"><?= escape_html($next_step['reason']) ?></p>
+        </section>
+      <?php endif; ?>
 
       <p class="section-label">今の空き時間</p>
       <nav class="time-choices">
@@ -72,16 +86,30 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
       </nav>
 
       <p class="section-label">細分化したステップ（<?= $free_time_minutes ?>分でできるものを強調）</p>
-      <?php if ($doable_step_orders === []): ?>
+      <?php if ($next_step !== null && $doable_step_orders === []): ?>
         <p class="notice">この時間でできる一歩はまだありません。</p>
       <?php endif; ?>
       <ol class="step-list">
         <?php foreach ($suggestion['steps'] as $step): ?>
-          <?php $step_class = in_array($step['order'], $doable_step_orders, true) ? 'step is-doable' : 'step'; ?>
+          <?php
+            $step_class = match (true) {
+                $step['status'] === STEP_STATUS_COMPLETED => 'step is-completed',
+                in_array($step['order'], $doable_step_orders, true) => 'step is-doable',
+                default => 'step',
+            };
+          ?>
           <li class="<?= $step_class ?>">
-            <span class="step-order"><?= $step['order'] ?></span>
+            <?php if ($step['status'] === STEP_STATUS_COMPLETED): ?>
+              <span class="step-order" aria-label="完了">✓</span>
+            <?php else: ?>
+              <span class="step-order"><?= $step['order'] ?></span>
+            <?php endif; ?>
             <span class="step-title"><?= escape_html($step['title']) ?></span>
-            <span class="step-minutes"><?= $step['minutes'] ?>分</span>
+            <?php if ($step['status'] === STEP_STATUS_IN_PROGRESS): ?>
+              <span class="step-minutes step-in-progress">途中・残り<?= minutes_left_for_step($step) ?>分</span>
+            <?php else: ?>
+              <span class="step-minutes"><?= $step['minutes'] ?>分</span>
+            <?php endif; ?>
           </li>
         <?php endforeach; ?>
       </ol>

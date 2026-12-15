@@ -228,3 +228,28 @@ body {
   background: var(--primary);
   border-radius: var(--radius);
 }
+
+/* ステップの状態（完了・途中）。⑤も読み込んでいるため、既存の指定は変えずに足すだけにする */
+.card-first-step.is-resume {
+  background: var(--resume-soft);
+  border-color: var(--resume);
+}
+
+.card-first-step.is-resume .badge {
+  color: var(--resume);
+}
+
+.step.is-completed {
+  opacity: 0.6;
+}
+
+.step.is-completed .step-title {
+  text-decoration: line-through;
+}
+
+.step-in-progress {
+  padding: 2px 8px;
+  color: var(--resume);
+  background: var(--resume-soft);
+  border-radius: 999px;
+}

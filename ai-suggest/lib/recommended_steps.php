@@ -18,9 +18,6 @@ const RIDE_STYLE_STEP_TYPES = [
     'active' => ['quiz', 'write', 'choose'],
 ];
 
-const STEP_STATUS_IN_PROGRESS = 'in_progress';
-const STEP_STATUS_COMPLETED = 'completed';
-
 /**
  * ①から呼ぶ入口。空き時間と乗車スタイルに合う「次の一歩」を、カード1枚分ずつ返す。
  */
@@ -100,13 +97,12 @@ function is_step_type_allowed(string $step_type, string $ride_style): bool
  */
 function build_recommended_step(array $suggestion, array $step): array
 {
-    $is_in_progress = $step['status'] === STEP_STATUS_IN_PROGRESS;
     return [
         'task_id' => $suggestion['task_id'],
         'task_title' => $suggestion['task_title'],
         'step_id' => $step['step_id'],
         'step_title' => $step['title'],
-        'minutes' => $is_in_progress ? ($step['remaining_minutes'] ?? $step['minutes']) : $step['minutes'],
+        'minutes' => minutes_left_for_step($step),
         'type' => $step['type'],
         'reason' => $step['reason'],
         'status' => $step['status'],
