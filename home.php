@@ -2,6 +2,7 @@
 // home.php : ① ホーム画面・ダッシュボード担当（乗車スタイルフィルタ追加版）
 require_once __DIR__ . '/common/user.php';
 require_once __DIR__ . '/ai-suggest/lib/recommended_steps.php';
+require_once __DIR__ . '/learning/lib/session.php';
 
 try {
     $userId = getCurrentUserId();
@@ -107,7 +108,30 @@ foreach ($recommendedSteps as $step) {
     $minutes = $step['minutes'];
     $typeLabel = $typeLabels[$step['type']] ?? '学習';
 
+    $startUrl = 'ai-suggest/suggest.php?' . http_build_query([
+        'task_id' => $step['task_id'],
+        'time' => min($selectedTime, 120),
+    ]);
+
+    if ($step['type'] === 'read') {
+        $startUrl = 'project/pages/info.php?' . http_build_query([
+            'task_id' => $step['task_id'],
+        ]);
+    } elseif ($step['type'] === 'quiz') {
+        $quiz = findLearningQuiz(
+            getCommonPdo(), $userId, $step['step_id']
+        );
+
+        if ($quiz !== null) {
+            $startUrl = 'learning/index.php?' . http_build_query([
+                'step_id' => $step['step_id'],
+                'time' => $step['minutes'],
+            ]);
+        }
+    }
+
     $filteredTasks[] = [
+        'startUrl' => $startUrl,
         'id' => $step['step_id'],
         'taskId' => $step['task_id'],
         'duration' => $minutes,
@@ -590,7 +614,7 @@ function h($str) {
               <div class="task-ai-note"><?= h($task['aiPrep']) ?></div>
 
               <button type="button" class="start-btn"
-                      onclick="showToast('⑤ 実行・学習画面（ID:<?= (int)$task['id'] ?>）へ遷移します')">
+                      onclick="location.href='<?= h($task['startUrl']) ?>'">
                 <?= $task['isResume'] ? '続きから再開する' : '始める' ?>
               </button>
             </div>
@@ -610,11 +634,11 @@ function h($str) {
       <span class="nav-icon">📝</span>
       <span>ToDo追加</span>
     </button>
-    <button type="button" class="nav-item" onclick="showToast('③・④ AI調査・提案ログへ遷移します')">
+    <button type="button" class="nav-item" onclick="location.href='ai-suggest/?time=<?= min($selectedTime, 120) ?>'">
       <span class="nav-icon">🤖</span>
       <span>AI準備済</span>
     </button>
-    <button type="button" class="nav-item" onclick="showToast('⑥ 進捗・通知設定へ遷移します')">
+    <button type="button" class="nav-item" onclick="location.href='progress.php'">
       <span class="nav-icon">📊</span>
       <span>進捗・通知</span>
     </button>

@@ -150,6 +150,10 @@ try {
 </head>
 <body>
 <div class="wrap">
+  <p>
+    <a href="../../home.php">ホーム</a> |
+    <a href="../../todo/">ToDo一覧</a>
+  </p>
 <?php if (!$task): ?>
   <div class="card empty">ToDoが見つかりません。</div>
 <?php else: ?>

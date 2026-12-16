@@ -29,6 +29,7 @@ try {
 <body>
   <div class="app">
     <header class="app-header">
+      <a class="back-link" href="../home.php?time=<?= $free_time_minutes ?>" aria-label="ホームへ戻る">←</a>
       <h1 class="app-title">AI行動提案</h1>
     </header>
     <main class="app-main">

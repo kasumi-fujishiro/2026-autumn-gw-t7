@@ -6,6 +6,7 @@ require_once __DIR__ . '/lib/free_time.php';
 require_once __DIR__ . '/lib/suggestion_repository.php';
 // 「完了していない最初のステップ」を選ぶ処理は、ホーム向けと同じものを使う
 require_once __DIR__ . '/lib/recommended_steps.php';
+require_once __DIR__ . '/../learning/lib/session.php';
 
 const HTTP_STATUS_NOT_FOUND = 404;
 
@@ -31,6 +32,34 @@ if ($suggestion === null) {
     $next_step = find_next_step($suggestion['steps']);
     $doable_steps = select_steps_within_free_time($suggestion['steps'], $free_time_minutes);
     $doable_step_orders = array_column($doable_steps, 'order');
+}
+
+$quizUrls = [];
+
+if ($suggestion !== null) {
+    try {
+        $pdo = getCommonPdo();
+
+        foreach ($suggestion['steps'] as $step) {
+            if (
+                $step['type'] !== 'quiz'
+                || $step['status'] === STEP_STATUS_COMPLETED
+                || !in_array($step['order'], $doable_step_orders, true)
+            ) {
+                continue;
+            }
+
+            if (findLearningQuiz($pdo, $user_id, $step['step_id']) !== null) {
+                $quizUrls[$step['step_id']] =
+                    '../learning/index.php?' . http_build_query([
+                        'step_id' => $step['step_id'],
+                        'time' => minutes_left_for_step($step),
+                    ]);
+            }
+        }
+    } catch (RuntimeException $exception) {
+        error_log('Learning content lookup failed.');
+    }
 }
 
 $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
@@ -114,7 +143,14 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
             <?php else: ?>
               <span class="step-order"><?= $step['order'] ?></span>
             <?php endif; ?>
-            <span class="step-title"><?= escape_html($step['title']) ?></span>
+            <span class="step-title">
+              <?= escape_html($step['title']) ?>
+              <?php if (isset($quizUrls[$step['step_id']])): ?>
+                <a href="<?= escape_html($quizUrls[$step['step_id']]) ?>">
+                  クイズを開く
+                </a>
+              <?php endif; ?>
+            </span>
             <?php if ($step['status'] === STEP_STATUS_IN_PROGRESS): ?>
               <span class="step-minutes step-in-progress">途中・残り<?= minutes_left_for_step($step) ?>分</span>
             <?php else: ?>
@@ -123,6 +159,10 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
           </li>
         <?php endforeach; ?>
       </ol>
+
+      <a class="button" href="../project/pages/info.php?task_id=<?= (int)$suggestion['task_id'] ?>">
+        AIが収集した情報を見る
+      </a>
 
       <p class="section-label">今後の方針</p>
       <section class="card">

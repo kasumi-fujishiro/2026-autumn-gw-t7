@@ -122,6 +122,14 @@ require_once __DIR__ . '/functions.php';
                         </p>
 
                         <div class="todo-task-actions">
+                            <a class="todo-edit"
+                               href="../project/pages/info.php?task_id=<?= todoEscape($task['id']) ?>">
+                                AI情報収集
+                            </a>
+                            <a class="todo-edit"
+                               href="../ai-suggest/suggest.php?task_id=<?= todoEscape($task['id']) ?>">
+                                行動提案
+                            </a>
 
                             <a class="todo-edit"
                                href="?edit=<?= todoEscape($task['id']) ?>">
