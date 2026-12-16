@@ -4,6 +4,39 @@ declare(strict_types=1);
 require_once __DIR__ . '/../lib/session.php';
 require_once __DIR__ . '/../../ai-suggest/tests/test_helper.php';
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit(1);
+}
+
+// 通常の開発用DBを変更しないよう、独立したDBを使用する。
+$testDir = sys_get_temp_dir()
+    . '/firststep-learning-test-' . bin2hex(random_bytes(12));
+
+if (!mkdir($testDir, 0700)) {
+    throw new RuntimeException('テスト環境の作成に失敗しました。');
+}
+
+register_shutdown_function(static function () use ($testDir): void {
+    foreach (glob($testDir . '/*') ?: [] as $file) {
+        if (is_file($file)) {
+            unlink($file);
+        }
+    }
+    rmdir($testDir);
+});
+
+putenv('DB_PATH=' . $testDir . '/app.sqlite');
+
+$command = escapeshellarg(PHP_BINARY) . ' '
+    . escapeshellarg(__DIR__ . '/../../database/init.php');
+
+exec($command, $output, $exitCode);
+
+if ($exitCode !== 0) {
+    throw new RuntimeException('テストDBの初期化に失敗しました。');
+}
+
 $pdo = getCommonPdo();
 $now = time();
 
