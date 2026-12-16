@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config/env.php';
+
 const COMMON_DB_BUSY_TIMEOUT = 5000;
 const COMMON_DB_SCHEMA_VERSION = 1;
 const COMMON_DB_REQUIRED_TABLES = ['users', 'tasks'];
@@ -10,6 +12,8 @@ const COMMON_DB_REQUIRED_TABLES = ['users', 'tasks'];
  */
 function getCommonDatabasePath(): string
 {
+    loadCommonEnv();
+
     $path = getenv('DB_PATH');
 
     if ($path === false || trim($path) === '') {
