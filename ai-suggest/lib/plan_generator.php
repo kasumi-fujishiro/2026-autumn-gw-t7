@@ -5,8 +5,8 @@ declare(strict_types=1);
 // 指示文は step_generation_prompt.php、返答の検証は generated_plan_parser.php を使う。
 
 require_once __DIR__ . '/step_generation_prompt.php';
-// .env の読み込みは③と同じ処理を使い、コピーしない
-require_once __DIR__ . '/../../project/lib/env.php';
+// ③と共通の環境変数ローダーを利用する。
+require_once __DIR__ . '/../../config/env.php';
 
 // APIキーはチーム共通で、リポジトリ直下の .env に置く
 const ROOT_ENV_FILE_PATH = __DIR__ . '/../../.env';
@@ -45,7 +45,7 @@ function generate_plan(
  */
 function request_gemini_with_env_settings(string $prompt): array
 {
-    loadEnv(ROOT_ENV_FILE_PATH);
+    loadCommonEnv(ROOT_ENV_FILE_PATH);
     $settings = read_gemini_settings(getenv('GEMINI_API_KEY'), getenv('GEMINI_MODEL'));
     if ($settings['ok'] !== true) {
         return $settings;
