@@ -21,9 +21,9 @@ const RIDE_STYLE_STEP_TYPES = [
 /**
  * ①から呼ぶ入口。空き時間と乗車スタイルに合う「次の一歩」を、カード1枚分ずつ返す。
  */
-function find_recommended_steps(int $free_time_minutes, string $ride_style): array
+function find_recommended_steps(int $user_id, int $free_time_minutes, string $ride_style): array
 {
-    return select_recommended_steps(find_all_suggestions(), $free_time_minutes, $ride_style);
+    return select_recommended_steps(find_all_suggestions($user_id), $free_time_minutes, $ride_style);
 }
 
 /**

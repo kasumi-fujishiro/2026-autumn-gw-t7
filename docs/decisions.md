@@ -185,9 +185,9 @@ DB_PATHは実行環境の環境変数またはリポジトリ直下の.envで設
 #### 受け渡し方法
 
 - 同じサーバーの素のPHPなので、①が④の関数を `require_once` して呼び出す
-- 関数：`find_recommended_steps(int $free_time_minutes, string $ride_style): array`
+- 関数：`find_recommended_steps(int $user_id, int $free_time_minutes, string $ride_style): array`
   - 置き場所は `ai-suggest/lib/recommended_steps.php`（PR #17）
-  - 共通DB（docs/database-design.md）の導入後は `find_recommended_steps(int $user_id, int $free_time_minutes, string $ride_style): array` に変更し、そのユーザーのタスクだけを返す
+  - 共通DBから指定されたユーザーの未完了タスクに対する最新の計画を取得し、おすすめステップを返す
   - `user_id` は①がサーバー側のセッションから取得して渡す（URLやフォームの値は使わない）
 - AIにつなぐ段階で必要になったら、`GET /api/suggestions?time=15&style=read` のようなJSONのAPIに移行する
 

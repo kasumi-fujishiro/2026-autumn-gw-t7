@@ -11,7 +11,17 @@ const HTTP_STATUS_NOT_FOUND = 404;
 
 // URLの値はそのまま信用せず、整数かどうか確かめてから使う
 $task_id = filter_var($_GET['task_id'] ?? null, FILTER_VALIDATE_INT);
-$suggestion = $task_id === false ? null : find_suggestion_by_task_id($task_id);
+require_once __DIR__ . '/../common/user.php';
+
+try {
+    $user_id = getCurrentUserId();
+    $suggestion = $task_id === false || $task_id <= 0
+        ? null
+        : find_suggestion_by_task_id($user_id, $task_id);
+} catch (RuntimeException $exception) {
+    http_response_code(500);
+    exit('行動提案を取得できませんでした。');
+}
 $free_time_minutes = normalize_free_time_minutes($_GET['time'] ?? null);
 
 if ($suggestion === null) {
@@ -49,7 +59,7 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
     <?php else: ?>
       <section>
         <h2 class="task-title"><?= escape_html($suggestion['task_title']) ?></h2>
-        <p class="deadline">締切 <?= $suggestion['deadline']->format('Y年n月j日') ?></p>
+        <p class="deadline">締切 <?= escape_html(format_suggestion_deadline($suggestion['deadline'], 'Y年n月j日')) ?></p>
       </section>
 
       <p class="section-label">AIが準備した最初の一歩</p>
@@ -61,13 +71,13 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
         <section class="card card-first-step is-resume">
           <span class="badge">続きから・残り<?= minutes_left_for_step($next_step) ?>分 ・ <?= escape_html(step_type_label($next_step['type'])) ?></span>
           <p class="card-title"><?= escape_html($next_step['title']) ?></p>
-          <p class="card-sub"><?= escape_html($next_step['reason']) ?></p>
+          <p class="card-sub"><?= escape_html($next_step['reason'] ?? '') ?></p>
         </section>
       <?php else: ?>
         <section class="card card-first-step">
           <span class="badge"><?= $next_step['minutes'] ?>分 ・ <?= escape_html(step_type_label($next_step['type'])) ?></span>
           <p class="card-title"><?= escape_html($next_step['title']) ?></p>
-          <p class="card-sub"><?= escape_html($next_step['reason']) ?></p>
+          <p class="card-sub"><?= escape_html($next_step['reason'] ?? '') ?></p>
         </section>
       <?php endif; ?>
 

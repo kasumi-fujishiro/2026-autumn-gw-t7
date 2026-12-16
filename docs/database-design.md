@@ -625,7 +625,7 @@ Version 1から3への更新では、2段階の更新を同一トランザクシ
 
 ### 8.2 既存連携仕様の維持
 
-①④の返却形式は維持する方針とする。④からfind_recommended_steps(int $user_id, int $free_time_minutes, string $ride_style)への変更提案があり、user_idはサーバー側のセッションから取得する。関数仕様の正式な更新は④がdecisions.mdのAPI・連携の取り決めに反映する。
+①④の返却形式は維持する。find_recommended_steps(int $user_id, int $free_time_minutes, string $ride_style)で本人のおすすめステップを取得する。user_idはサーバー側の共通匿名セッションから取得する。
 
 空き時間は現時点ではDBに保存せず、関数への入力値として扱う。
 

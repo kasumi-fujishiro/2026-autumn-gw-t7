@@ -27,12 +27,13 @@ function step_ids(array $recommended_steps): array
     return array_column($recommended_steps, 'step_id');
 }
 
-// --- ダミーデータを使った確認（①から呼んだときの見え方） ---
-assert_same([102, 201, 301], step_ids(find_recommended_steps(15, 'all')), '15分・すべて：途中→短い順');
-assert_same([102, 201], step_ids(find_recommended_steps(5, 'all')), '5分：5分以下だけ');
-assert_same([], step_ids(find_recommended_steps(3, 'all')), '3分：収まる一歩がなければ空');
-assert_same([102, 201], step_ids(find_recommended_steps(15, 'read')), '読むだけ：read だけ');
-assert_same([301], step_ids(find_recommended_steps(15, 'active')), '操作・クイズ：quiz/write/choose だけ');
+// テスト用データで選択ロジックを確認する。
+$dummy_suggestions = require __DIR__ . '/../data/dummy_suggestions.php';
+assert_same([102, 201, 301], step_ids(select_recommended_steps($dummy_suggestions, 15, 'all')), '15分・すべて：途中→短い順');
+assert_same([102, 201], step_ids(select_recommended_steps($dummy_suggestions, 5, 'all')), '5分：5分以下だけ');
+assert_same([], step_ids(select_recommended_steps($dummy_suggestions, 3, 'all')), '3分：収まる一歩がなければ空');
+assert_same([102, 201], step_ids(select_recommended_steps($dummy_suggestions, 15, 'read')), '読むだけ：read だけ');
+assert_same([301], step_ids(select_recommended_steps($dummy_suggestions, 15, 'active')), '操作・クイズ：quiz/write/choose だけ');
 
 assert_same(
     [
@@ -45,15 +46,15 @@ assert_same(
         'reason' => '解いた直後に解説を読むと、間違えた理由を覚えているうちに理解できるため。',
         'status' => 'in_progress',
     ],
-    find_recommended_steps(15, 'all')[0],
+    select_recommended_steps($dummy_suggestions, 15, 'all')[0],
     '取り決めた項目で返り、途中のものは残り時間が minutes に入る'
 );
 
 // --- 入力の扱い ---
-assert_same([102, 201, 301], step_ids(find_recommended_steps(0, 'all')), '0分は15分として扱う');
-assert_same([102, 201, 301], step_ids(find_recommended_steps(121, 'all')), '121分は15分として扱う');
-assert_same([102, 201, 301], step_ids(find_recommended_steps(120, 'all')), '120分は受け付ける');
-assert_same([102, 201, 301], step_ids(find_recommended_steps(15, 'abc')), '知らないスタイルは「すべて」として扱う');
+assert_same([102, 201, 301], step_ids(select_recommended_steps($dummy_suggestions, 0, 'all')), '0分は15分として扱う');
+assert_same([102, 201, 301], step_ids(select_recommended_steps($dummy_suggestions, 121, 'all')), '121分は15分として扱う');
+assert_same([102, 201, 301], step_ids(select_recommended_steps($dummy_suggestions, 120, 'all')), '120分は受け付ける');
+assert_same([102, 201, 301], step_ids(select_recommended_steps($dummy_suggestions, 15, 'abc')), '知らないスタイルは「すべて」として扱う');
 
 // --- 次の一歩の選び方 ---
 $all_completed = [make_test_suggestion(1, [make_test_step(11, 5, 'read', 'completed')])];
