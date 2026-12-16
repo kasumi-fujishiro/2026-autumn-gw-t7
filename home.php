@@ -1,6 +1,14 @@
 <?php
 // home.php : ① ホーム画面・ダッシュボード担当（乗車スタイルフィルタ追加版）
-session_start();
+require_once __DIR__ . '/common/user.php';
+require_once __DIR__ . '/ai-suggest/lib/recommended_steps.php';
+
+try {
+    $userId = getCurrentUserId();
+} catch (RuntimeException $exception) {
+    http_response_code(500);
+    exit('ユーザー情報の取得に失敗しました。');
+}
 
 if (!isset($_SESSION['skipped_ids'])) {
     $_SESSION['skipped_ids'] = [];
@@ -68,86 +76,50 @@ $styleOptions = [
 $defaultArrival = (new DateTime('+20 minutes', new DateTimeZone('Asia/Tokyo')))->format('H:i');
 $timePresets = [5, 15, 30, 45];
 
-// モックデータ（style属性を追加: 'read' または 'active'）
-$allTasks = [
-    [
-        'id' => 100,
-        'duration' => 7,
-        'mode' => 'both',
-        'style' => 'active',
-        'statusLabel' => '再開・残り7分',
-        'isResume' => true,
-        'parentTodo' => 'AWSセキュリティ設計',
-        'firstStep' => '要点確認ミニテストの3問目（最終問題）を解く',
-        'aiPrep' => '前回2問目まで完了済み。あと1問で単元クリアです。'
-    ],
-    [
-        'id' => 101,
-        'duration' => 5,
-        'mode' => 'both',
-        'style' => 'read',
-        'statusLabel' => '5分・読むだけ',
-        'isResume' => false,
-        'parentTodo' => 'クライアント提案資料',
-        'firstStep' => '競合3社の最新プレスリリース3行要約を読む',
-        'aiPrep' => '今朝7:00にWebから最新動向を自動収集しました。'
-    ],
-    [
-        'id' => 102,
-        'duration' => 15,
-        'mode' => 'morning',
-        'style' => 'active',
-        'statusLabel' => '15分・3択クイズ',
-        'isResume' => false,
-        'parentTodo' => 'AWS資格勉強',
-        'firstStep' => '苦手分野（VPCピアリング）の3問ミニテスト',
-        'aiPrep' => '正答率データから通勤中に解ける3問を作成済み。'
-    ],
-    [
-        'id' => 103,
-        'duration' => 15,
-        'mode' => 'evening',
-        'style' => 'active',
-        'statusLabel' => '15分・選ぶだけ',
-        'isResume' => false,
-        'parentTodo' => '週末の箱根旅行',
-        'firstStep' => '条件に合う温泉宿3選の比較を見て1つ選ぶ',
-        'aiPrep' => '駅近・露天風呂・予算2万円台で3宿を抽出済み。'
-    ],
-    [
-        'id' => 104,
-        'duration' => 30,
-        'mode' => 'morning',
-        'style' => 'read',
-        'statusLabel' => '30分・構成確認',
-        'isResume' => false,
-        'parentTodo' => '新規事業企画書',
-        'firstStep' => 'AI作成のスライド5枚分の構成案を確認する',
-        'aiPrep' => '類似事例をもとに骨子ドラフトを用意しました。'
-    ],
-    [
-        'id' => 105,
-        'duration' => 45,
-        'mode' => 'both',
-        'style' => 'read',
-        'statusLabel' => '45分・表現チェック',
-        'isResume' => false,
-        'parentTodo' => '英語プレゼン原稿',
-        'firstStep' => 'AI添削済みの英語スクリプトを通しで黙読する',
-        'aiPrep' => 'ビジネス表現への変換と代替フレーズを準備済み。'
-    ]
+// 共通DBから、現在のユーザーに合うおすすめ行動を取得する。
+// ホームの既存UIを維持するため、取得結果をカード形式に変換する。
+try {
+    $recommendedSteps = find_recommended_steps(
+        $userId,
+        min($selectedTime, RECOMMENDATION_MAX_FREE_TIME_MINUTES),
+        $selectedStyle
+    );
+} catch (RuntimeException $exception) {
+    http_response_code(500);
+    exit('おすすめ行動の取得に失敗しました。');
+}
+
+$typeLabels = [
+    'read' => '読むだけ',
+    'quiz' => 'クイズ',
+    'write' => '書く',
+    'choose' => '選ぶ',
 ];
 
-// 時間・行き帰り・乗車スタイルの3条件でフィルタリング
-$filteredTasks = array_filter($allTasks, function ($task) use ($selectedTime, $commuteMode, $selectedStyle) {
-    if (in_array($task['id'], $_SESSION['skipped_ids'], true)) {
-        return false;
+$filteredTasks = [];
+
+foreach ($recommendedSteps as $step) {
+    if (in_array($step['step_id'], $_SESSION['skipped_ids'], true)) {
+        continue;
     }
-    $timeMatch  = $task['duration'] <= $selectedTime;
-    $modeMatch  = ($task['mode'] === 'both' || $task['mode'] === $commuteMode);
-    $styleMatch = ($selectedStyle === 'all' || $task['style'] === $selectedStyle);
-    return $timeMatch && $modeMatch && $styleMatch;
-});
+
+    $isResume = $step['status'] === STEP_STATUS_IN_PROGRESS;
+    $minutes = $step['minutes'];
+    $typeLabel = $typeLabels[$step['type']] ?? '学習';
+
+    $filteredTasks[] = [
+        'id' => $step['step_id'],
+        'taskId' => $step['task_id'],
+        'duration' => $minutes,
+        'statusLabel' => $isResume
+            ? "再開・残り{$minutes}分"
+            : "{$minutes}分・{$typeLabel}",
+        'isResume' => $isResume,
+        'parentTodo' => $step['task_title'],
+        'firstStep' => $step['step_title'],
+        'aiPrep' => $step['reason'] ?? '',
+    ];
+}
 
 function h($str) {
     return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
