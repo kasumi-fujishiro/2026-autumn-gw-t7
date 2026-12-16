@@ -5,6 +5,52 @@
 ToDoリストにやりたいことややるべきことを登録すると、AIが関連情報を自動で収集し、今後の進め方や具体的な行動を提案・通知する。
 ユーザーは空き時間を入力することで、その時間内にできることに取り組める。
 
+## アプリの起動方法（macOS・Linux）
+
+PHP 8.4以降を推奨する。
+
+VS Codeでリポジトリを開き、ターミナルから以下を実行する。
+
+```bash
+mkdir -p -m 700 "$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+chmod 700 "$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+
+export DB_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/app.sqlite"
+export SESSION_SAVE_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+export GEMINI_API_KEY=""
+
+php database/init.php && php -S localhost:8000 -t .
+```
+
+ブラウザのアドレスバーに以下のURLを入力する。
+
+`http://localhost:8000/front.php`
+
+終了する場合はターミナルで Control+C を押す。
+
+### 各機能のURL
+
+| 機能 | URL |
+|---|---|
+| タイトル | http://localhost:8000/front.php |
+| ホーム | http://localhost:8000/home.php |
+| ToDo | http://localhost:8000/todo/ |
+| AI行動提案 | http://localhost:8000/ai-suggest/ |
+| 進捗・通知 | http://localhost:8000/progress.php |
+
+### 注意事項
+
+- 既存DBは上書きしない。
+- Version 1・2のDBは下記の更新手順を参照する。
+- APIキーなしでも基本画面を確認できる。
+- 新規DBでは行動計画や教材が未登録のため、一部の画面は空状態になる。
+- AI計画・教材の自動生成や自動進捗更新は未接続。
+- PHP開発用サーバーはローカル開発専用とする。
+- 実際のAPIキーを含む.envをWeb公開範囲に配置しない。
+- .gitignoreだけではWebからのアクセスを防止できない。
+
+---
+
 ## 提供価値
 
 単なる隙間時間学習やタスク管理ではなく、「何から始めればいいか分からない」という課題を解消し、行動への最初の一歩をサポートする。
@@ -50,7 +96,7 @@ AIが自分に必要な情報を先回りして調べてくれるため、新し
 2. [AGENTS.md](AGENTS.md)（AI利用時を含むチーム共通ルール）と [CONTRIBUTING.md](CONTRIBUTING.md)（ブランチ・PRの運用）を読む
 3. 自分の担当の Issue を確認し、作業ブランチを切って開発する
 
-> 使用技術が決まり次第、環境構築手順（依存パッケージのインストール・`.env` の設定・起動方法）をここに追記する。
+アプリの起動方法は、本README上部の共通起動手順を参照する。
 
 ### 共通データベースの利用
 
