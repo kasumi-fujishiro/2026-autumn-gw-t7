@@ -149,15 +149,20 @@ ToDoの自動テストは112件成功、失敗0件を確認済み。
 
 ## ④AI行動提案（ai-suggest）の動かし方
 
-現在はAIにはつながず、ダミーデータ（`ai-suggest/data/dummy_suggestions.php`）で画面を表示している。
-LLM APIが決まったら `ai-suggest/lib/suggestion_repository.php` の中身を差し替える。
+一覧・詳細画面およびおすすめステップの取得処理は、
+共通DBと匿名セッションに接続済み。
 
-```bash
-cd ai-suggest
-php -S localhost:8000
-```
+共通DBとセッションの初期設定を行ったうえで、
+リポジトリのルートからPHPサーバーを起動する。
 
-ブラウザで http://localhost:8000/index.php を開く。
+    php -S localhost:8000
+
+ブラウザで http://localhost:8000/ai-suggest/ を開く。
+
+本人のタスクに保存された行動計画を表示する。
+計画が存在しない場合は空状態を表示する。
+
+Geminiによる計画生成・保存処理の画面接続は後続の実装で対応する。
 
 テストの実行（リポジトリのルートで実行）：
 
