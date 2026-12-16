@@ -181,7 +181,7 @@ try {
         'csrf_token' => $token,
         'title' => '永続化確認タスク',
         'description' => '再起動後も保持する',
-        'deadline' => '2026-12-20',
+        'deadline' => (new DateTimeImmutable('today', new DateTimeZone('Asia/Tokyo')))->modify('+3 days')->format('Y-m-d'),
         'priority' => 'high'
     ];
 
@@ -204,7 +204,7 @@ try {
     $taskId = (string) $task['id'];
 
     $expectedDeadline = new DateTimeImmutable(
-        '2026-12-20 00:00:00',
+        (new DateTimeImmutable('today', new DateTimeZone('Asia/Tokyo')))->modify('+3 days')->format('Y-m-d') . ' 00:00:00',
         new DateTimeZone('Asia/Tokyo')
     );
 

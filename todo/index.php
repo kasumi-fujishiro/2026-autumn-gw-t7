@@ -66,6 +66,7 @@ require_once __DIR__ . '/functions.php';
 
                 <label for="deadline">締切</label>
                 <input type="date" id="deadline" name="deadline"
+                       min="<?= todoEscape($today->format('Y-m-d')) ?>"
                        value="<?= todoEscape($deadline) ?>">
 
                 <label for="priority">優先度</label>
@@ -240,6 +241,38 @@ renderFirstStepNavigation(
             // 下書きが利用できない場合は初期表示を維持する。
         }
     }
+
+    // 既存の過去の締切だけは変更せずに保存できる。
+    const deadlineInput = form.elements.namedItem('deadline');
+    const today = <?= json_encode($today->format('Y-m-d')) ?>;
+    const originalDeadline = <?= json_encode(
+        todoFormatDeadline($editingTask['deadline'] ?? null)
+    ) ?>;
+
+    function validateDeadline() {
+        const value = deadlineInput.value;
+
+        const unchangedPastDeadline =
+            originalDeadline !== '' &&
+            originalDeadline < today &&
+            value === originalDeadline;
+
+        deadlineInput.min = unchangedPastDeadline
+            ? originalDeadline : today;
+
+        deadlineInput.setCustomValidity(
+            value !== '' &&
+            value < today &&
+            !unchangedPastDeadline
+                ? '締切は今日以降の日付を指定してください。'
+                : ''
+        );
+    }
+
+    validateDeadline();
+
+    deadlineInput.addEventListener('input', validateDeadline);
+    deadlineInput.addEventListener('change', validateDeadline);
 
     editor.addEventListener('toggle', saveDraft);
     form.addEventListener('input', saveDraft);

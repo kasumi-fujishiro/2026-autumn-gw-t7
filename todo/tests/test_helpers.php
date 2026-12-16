@@ -140,13 +140,22 @@ function todoTestNewSession(): string
     return todoTestGetCsrfToken(todoTestRequest());
 }
 
+// 実行日に依存せず未来の締切を生成する。
+function todoTestFutureDate(int $days = 3): string
+{
+    return (new DateTimeImmutable(
+        'today',
+        new DateTimeZone('Asia/Tokyo')
+    ))->modify('+' . $days . ' days')->format('Y-m-d');
+}
+
 function todoTestTask(string $csrfToken): array
 {
     return [
         'csrf_token' => $csrfToken,
         'title' => 'テスト用タスク',
         'description' => '自動テスト',
-        'deadline' => '2026-12-20',
+        'deadline' => todoTestFutureDate(),
         'priority' => 'high'
     ];
 }

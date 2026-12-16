@@ -285,4 +285,166 @@ todoTestCheck(
     )
 );
 
+// 締切日の境界値を日本時間で検証する。
+$csrfToken = todoTestNewSession();
+$task = todoTestTask($csrfToken);
+
+$today = new DateTimeImmutable(
+    'today',
+    new DateTimeZone('Asia/Tokyo')
+);
+
+$yesterday = $today->modify('-1 day')->format('Y-m-d');
+$tomorrow = $today->modify('+1 day')->format('Y-m-d');
+
+$deadlineCases = [
+    ['昨日の締切を拒否', $yesterday, 422],
+    ['今日の締切を受理', $today->format('Y-m-d'), 303],
+    ['明日の締切を受理', $tomorrow, 303],
+    ['締切なしを受理', '', 303],
+];
+
+foreach ($deadlineCases as [$name, $date, $status]) {
+    $response = todoTestRequest(
+        'POST',
+        array_merge($task, ['deadline' => $date])
+    );
+
+    todoTestCheck(
+        $name,
+        $response['status'] === $status
+        && (
+            $status !== 422
+            || str_contains(
+                $response['body'],
+                '締切は今日以降の日付を指定してください。'
+            )
+        )
+    );
+}
+
+$csrfToken = todoTestNewSession();
+$task = todoTestTask($csrfToken);
+
+$response = todoTestRequest(
+    'POST',
+    array_merge($task, ['deadline' => $tomorrow])
+);
+
+todoTestCheck(
+    '締切編集の検証用タスクを登録',
+    $response['status'] === 303
+);
+
+$taskId = todoTestGetTaskId(todoTestRequest());
+
+$response = todoTestRequest(
+    'POST',
+    array_merge($task, [
+        'task_id' => $taskId,
+        'deadline' => $yesterday
+    ])
+);
+
+todoTestCheck(
+    '締切を過去の日付へ変更する操作を拒否',
+    $response['status'] === 422
+);
+
+$response = todoTestRequest(
+    'POST',
+    array_merge($task, [
+        'task_id' => $taskId,
+        'deadline' => ''
+    ])
+);
+
+todoTestCheck(
+    '既存タスクの締切解除を受理',
+    $response['status'] === 303
+);
+
+// 期限切れの既存タスクに対する編集を検証する。
+require_once __DIR__ . '/../repository.php';
+
+$csrfToken = todoTestNewSession();
+$task = todoTestTask($csrfToken);
+
+$response = todoTestRequest('POST', $task);
+$taskId = todoTestGetTaskId(todoTestRequest());
+
+$pdo = getCommonPdo();
+
+$pastTimestamp = $today
+    ->modify('-1 day')
+    ->setTime(18, 30)
+    ->getTimestamp();
+
+// 新規登録では作成できない期限切れ状態を再現する。
+$stmt = $pdo->prepare(
+    'UPDATE tasks SET deadline = :deadline WHERE id = :id'
+);
+
+$stmt->execute([
+    ':deadline' => $pastTimestamp,
+    ':id' => (int)$taskId,
+]);
+
+$response = todoTestRequest(
+    'POST',
+    array_merge($task, [
+        'task_id' => $taskId,
+        'title' => '期限切れタスクの編集',
+        'deadline' => $yesterday,
+        'priority' => 'low',
+    ])
+);
+
+todoTestCheck(
+    '期限切れタスクの締切を維持した編集を受理',
+    $response['status'] === 303
+);
+
+$stmt = $pdo->prepare(
+    'SELECT title, deadline, priority FROM tasks WHERE id = :id'
+);
+$stmt->execute([':id' => (int)$taskId]);
+$saved = $stmt->fetch(PDO::FETCH_ASSOC);
+$stmt->closeCursor();
+unset($stmt);
+
+todoTestCheck(
+    '既存の締切日時と編集内容を正しく保存',
+    $saved !== false
+    && $saved['title'] === '期限切れタスクの編集'
+    && (int)$saved['deadline'] === $pastTimestamp
+    && $saved['priority'] === 'low'
+);
+
+$response = todoTestRequest(
+    'POST',
+    array_merge($task, [
+        'task_id' => $taskId,
+        'deadline' => $today->modify('-2 days')->format('Y-m-d'),
+    ])
+);
+
+todoTestCheck(
+    '期限切れタスクの別の過去日付への変更を拒否',
+    $response['status'] === 422
+);
+
+$response = todoTestRequest(
+    'POST',
+    array_merge($task, [
+        'task_id' => $taskId,
+        'deadline' => $tomorrow,
+    ])
+);
+
+todoTestCheck(
+    '期限切れタスクの未来日付への変更を受理',
+    $response['status'] === 303
+);
+
 todoTestFinish();

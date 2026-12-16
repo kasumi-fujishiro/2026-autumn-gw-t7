@@ -31,7 +31,7 @@ todoTestCheck(
 
 todoTestCheck(
     '登録した締切の表示',
-    str_contains($response['body'], '2026-12-20')
+    str_contains($response['body'], todoTestFutureDate())
 );
 
 todoTestCheck(
@@ -56,7 +56,7 @@ todoTestCheck(
 
 todoTestCheck(
     '編集画面への締切の反映',
-    str_contains($response['body'], 'value="2026-12-20"')
+    str_contains($response['body'], 'value="' . todoTestFutureDate() . '"')
 );
 
 // タスクの編集
@@ -64,7 +64,7 @@ $editedTask = array_merge($task, [
     'task_id' => $taskId,
     'title' => '編集済みタスク',
     'priority' => 'medium',
-    'deadline' => '2026-12-25'
+    'deadline' => todoTestFutureDate(8)
 ]);
 
 $response = todoTestRequest(
@@ -88,8 +88,8 @@ todoTestCheck(
 
 todoTestCheck(
     '締切の変更',
-    str_contains($response['body'], '2026-12-25')
-    && !str_contains($response['body'], '2026-12-20')
+    str_contains($response['body'], todoTestFutureDate(8))
+    && !str_contains($response['body'], todoTestFutureDate())
 );
 
 todoTestCheck(
@@ -114,7 +114,7 @@ $response = todoTestRequest();
 todoTestCheck(
     '締切解除後の表示',
     str_contains($response['body'], '未設定')
-    && !str_contains($response['body'], '2026-12-25')
+    && !str_contains($response['body'], todoTestFutureDate(8))
 );
 
 // 締切なしの新規登録
