@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config/env.php';
+
 const COMMON_DB_BUSY_TIMEOUT = 5000;
 const COMMON_DB_SCHEMA_VERSION = 3;
 const COMMON_DB_REQUIRED_TABLES = [
@@ -21,6 +23,8 @@ const COMMON_DB_REQUIRED_TABLES = [
  */
 function getCommonDatabasePath(): string
 {
+    loadCommonEnv();
+
     $path = getenv('DB_PATH');
 
     if ($path === false || trim($path) === '') {
@@ -150,7 +154,7 @@ function getCommonPdo(): PDO
         $connection = new PDO('sqlite:' . $path, null, null, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READWRITE,
+            (class_exists(\Pdo\Sqlite::class) ? \Pdo\Sqlite::ATTR_OPEN_FLAGS : PDO::SQLITE_ATTR_OPEN_FLAGS) => (class_exists(\Pdo\Sqlite::class) ? \Pdo\Sqlite::OPEN_READWRITE : PDO::SQLITE_OPEN_READWRITE),
         ]);
 
         $connection->exec('PRAGMA foreign_keys = ON');

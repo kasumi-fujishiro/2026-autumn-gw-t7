@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config/env.php';
+
 const COMMON_SESSION_NAME = 'FIRSTSTEPSESSION';
 const COMMON_SESSION_LIFETIME = 30 * 24 * 60 * 60;
 const COMMON_SESSION_GC_PROBABILITY = 1;
@@ -11,6 +13,8 @@ const COMMON_SESSION_GC_DIVISOR = 100;
  */
 function getCommonSessionSavePath(): string
 {
+    loadCommonEnv();
+
     $path = getenv('SESSION_SAVE_PATH');
 
     if ($path === false || trim($path) === '') {

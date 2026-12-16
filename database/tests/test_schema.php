@@ -127,7 +127,9 @@ dbTestCheck(
 dbTestCheck(
     'ユーザー作成日時のNULL拒否',
     dbTestConstraintRejected(
-        fn() => $statement->execute([
+        fn() => $pdo->prepare(
+            'INSERT INTO users (created_at) VALUES (:created_at)'
+        )->execute([
             'created_at' => null
         ])
     )
@@ -136,7 +138,9 @@ dbTestCheck(
 dbTestCheck(
     '不正なユーザー作成日時の拒否',
     dbTestConstraintRejected(
-        fn() => $statement->execute([
+        fn() => $pdo->prepare(
+            'INSERT INTO users (created_at) VALUES (:created_at)'
+        )->execute([
             'created_at' => 'invalid'
         ])
     )

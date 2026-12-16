@@ -120,7 +120,7 @@ php common/tests/test_web_security.php
 
 共通セッション基盤の自動テストは116件成功、失敗0件を確認済み。
 
-共通DB・セッションの環境変数は現在の実装では.envから自動読み込みしない。APIキーなどの秘密情報を含む設定ファイルはWeb公開範囲に配置しない。
+共通DB・セッションの環境変数はリポジトリ直下の.envからも読み込める。実行環境で設定済みの環境変数を優先する。公開環境では設定ファイルへのアクセス制限を事前に検証する。
 
 
 ### ②ToDoリストの利用
@@ -165,3 +165,59 @@ php ai-suggest/tests/recommended_steps_test.php
 php ai-suggest/tests/generated_plan_parser_test.php
 php ai-suggest/tests/step_generation_prompt_test.php
 ```
+
+### Gemini（AI）を使う準備
+
+④のAIでの計画づくり（`ai-suggest/lib/plan_generator.php`）は Gemini を使う。APIキーはチーム共通で、リポジトリ直下の `.env` に置く。
+
+```bash
+cp -n .env.example .env
+```
+
+`-n` は、すでに `.env` があるときに上書きしないための指定。すでに `.env` がある場合は、`.env.example` を見て足りない項目だけを `.env` に書き足す。
+
+`.env` の `GEMINI_API_KEY=` の後ろにAPIキーを書く。`.env` は絶対にコミットしない（`.gitignore` 済み）。
+
+計画づくりのテスト（APIキーなし・通信なしで動く）：
+
+```bash
+php ai-suggest/tests/plan_generator_test.php
+```
+
+## 共通環境設定
+
+共通DB・匿名セッション・③AI情報収集・④AI行動提案は、
+リポジトリ直下の.envを共通で使用する。
+
+設定項目は以下の4種類とする。
+
+- DB_PATH：共通DBの絶対パス
+- SESSION_SAVE_PATH：セッション保存先の絶対パス
+- GEMINI_API_KEY：GeminiのAPIキー
+- GEMINI_MODEL：使用するGeminiモデル
+
+設定例は.env.exampleを参照する。
+既存のexportによる設定方法も引き続き利用できる。
+
+環境変数の読み込み処理はconfig/env.phpに統一する。
+既存のproject/lib/env.phpは互換用の接続口として維持する。
+
+- 実行環境で設定済みの環境変数を優先する。
+- 同一ファイルは1リクエスト内で再読み込みしない。
+- 設定形式は1行につきKEY=VALUEとする。
+- 引用符の特殊処理や変数展開は行わない。
+- 同一ファイル内の重複キーは最初の値を優先する。
+- .envの内容をGitやログに出力しない。
+
+従来project/.envを使用していた場合は、
+必要な設定をリポジトリ直下の.envに移す。
+既存の設定値は上書きせず、移行後に動作を確認する。
+
+公開サーバーでは.envへのアクセス制限を確認する。
+.gitignoreだけではWebからのアクセスを防止できない。
+実際のAPIキーを配置する前に、
+ダミー設定を使用してアクセス制限を検証する（Issue #25）。
+
+共通ローダーのテスト：
+
+    php config/tests/test_env.php
