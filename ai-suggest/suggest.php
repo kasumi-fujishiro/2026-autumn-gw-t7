@@ -23,7 +23,9 @@ try {
     http_response_code(500);
     exit('行動提案を取得できませんでした。');
 }
-$free_time_minutes = normalize_free_time_minutes($_GET['time'] ?? null);
+$free_time_minutes = normalize_free_time_minutes(
+    $_GET['time'] ?? $_SESSION['firststep_ui_time'] ?? null
+);
 
 if ($suggestion === null) {
     http_response_code(HTTP_STATUS_NOT_FOUND);
@@ -68,11 +70,12 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FirstStep AI - 提案の詳細</title>
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="../common/ui.css">
 </head>
-<body>
+<body class="firststep-ui firststep-content <?= ($_SESSION['firststep_ui_mode'] ?? 'morning') === 'evening' ? 'evening-mode' : '' ?>">
   <div class="app">
     <header class="app-header">
       <a class="back-link" href="<?= escape_html($back_url) ?>" aria-label="タスク選択へ戻る">←</a>
@@ -171,5 +174,21 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
     <?php endif; ?>
     </main>
   </div>
+<?php
+require_once __DIR__ . '/../common/ui.php';
+$resumeUrl = $suggestion !== null
+    ? 'ai-suggest/suggest.php?' . http_build_query([
+        'task_id' => $suggestion['task_id'],
+        'time' => $free_time_minutes,
+    ])
+    : null;
+
+renderFirstStepNavigation(
+    'ai',
+    '../',
+    $free_time_minutes,
+    $resumeUrl
+);
+?>
 </body>
 </html>

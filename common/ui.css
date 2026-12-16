@@ -1,3 +1,5 @@
+@import url("phone-preview.css");
+
 /* FirstStep AI 共通デザイン */
 
 :root {
@@ -178,4 +180,571 @@ body.firststep-ui {
     .firststep-ui * {
         scroll-behavior: auto;
     }
+}
+
+
+/* 既存画面との共通UI接続 */
+
+.firststep-ui {
+    --primary: var(--ui-primary);
+    --primary-soft: var(--ui-primary-soft);
+    --bg: var(--ui-bg);
+    --card-bg: var(--ui-card);
+    --text-main: var(--ui-text);
+    --text-sub: var(--ui-muted);
+    --border: var(--ui-border);
+    --radius: var(--ui-radius);
+
+    --todo-primary: var(--ui-primary);
+    --todo-primary-soft: var(--ui-primary-soft);
+    --todo-bg: var(--ui-bg);
+    --todo-page-bg: var(--ui-page);
+    --todo-card-bg: var(--ui-card);
+    --todo-text-main: var(--ui-text);
+    --todo-text-sub: var(--ui-muted);
+    --todo-border: var(--ui-border);
+    --todo-radius: var(--ui-radius);
+}
+
+.firststep-ui .app-container,
+.firststep-ui .todo-page,
+.firststep-ui .app,
+.firststep-ui .wrap {
+    width: 100%;
+    max-width: var(--ui-width);
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0 auto;
+    overflow-wrap: anywhere;
+}
+
+.firststep-ui:not(.firststep-front) .app-container,
+.firststep-ui .todo-page,
+.firststep-ui .app,
+.firststep-ui .wrap {
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    padding-bottom: calc(
+        var(--ui-nav-height) + 16px
+        + env(safe-area-inset-bottom, 0px)
+    );
+}
+
+.firststep-content {
+    padding-bottom: calc(
+        var(--ui-nav-height) + 16px
+        + env(safe-area-inset-bottom, 0px)
+    );
+}
+
+.firststep-ui .app-header,
+.firststep-ui .todo-header {
+    background: var(--ui-card);
+    color: var(--ui-text);
+    border-bottom: 1px solid var(--ui-border);
+    min-height: 58px;
+}
+
+.firststep-ui .app-title,
+.firststep-ui .todo-header h1,
+.firststep-ui .header-title {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.firststep-ui .app-main,
+.firststep-ui .todo-main {
+    padding-left: 20px;
+    padding-right: 20px;
+}
+
+.firststep-ui .card,
+.firststep-ui .todo-card,
+.firststep-ui .task-card {
+    border-radius: var(--ui-radius);
+}
+
+.firststep-ui .button,
+.firststep-ui .start-btn {
+    min-height: 48px;
+    width: 100%;
+    border-radius: 12px;
+}
+
+.firststep-ui img {
+    max-width: 100%;
+    height: auto;
+}
+
+.firststep-ui .todo-task-actions {
+    flex-wrap: wrap;
+}
+
+.firststep-ui .step-title,
+.firststep-ui .card-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 414px) {
+    .firststep-ui .app-container,
+    .firststep-ui .todo-page,
+    .firststep-ui .app,
+    .firststep-ui .wrap {
+        box-shadow: none;
+    }
+}
+
+
+/* 各機能画面の仕上げ */
+
+body.firststep-content {
+    display: block;
+    padding: 0;
+}
+
+.firststep-content .app,
+.firststep-content .todo-page,
+.firststep-content .wrap {
+    box-shadow: 0 8px 32px rgba(15, 23, 42, .08);
+}
+
+.firststep-ui {
+    --card: var(--ui-card);
+    --text: var(--ui-text);
+    --muted: var(--ui-muted);
+    --accent1: var(--ui-primary);
+    --accent2: var(--ui-primary);
+    --todo-danger: var(--ui-danger);
+}
+
+.firststep-ui .app-header,
+.firststep-ui .todo-header,
+.firststep-home header {
+    min-height: 64px;
+    padding: 10px 20px;
+}
+
+.firststep-ui .app-header {
+    position: relative;
+    justify-content: center;
+}
+
+.firststep-ui .app-header .app-title {
+    padding: 0 38px;
+    text-align: center;
+    line-height: 1.5;
+}
+
+.firststep-ui .app-header .back-link {
+    position: absolute;
+    left: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    color: var(--ui-primary);
+}
+
+.firststep-ui .app-main,
+.firststep-ui .todo-main {
+    padding-top: 20px;
+}
+
+.firststep-ui .section-label {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.firststep-ui .card,
+.firststep-ui .todo-card {
+    padding: 16px;
+    border-color: var(--ui-border);
+}
+
+.firststep-ui .card-first-step {
+    border-color: var(--ui-primary);
+}
+
+.firststep-ui .card-first-step.is-resume {
+    border-color: var(--resume);
+}
+
+.firststep-ui .card-sub,
+.firststep-ui .todo-description,
+.firststep-ui .task-ai-note {
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.firststep-ui .button,
+.firststep-ui .start-btn,
+.firststep-ui .todo-button {
+    min-height: 48px;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ui-primary);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.firststep-ui .time-choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 12px;
+}
+
+.firststep-ui .time-choice.is-active {
+    color: #ffffff;
+}
+
+.firststep-ui .step-list {
+    position: relative;
+}
+
+.firststep-ui .step {
+    min-height: 64px;
+    border-radius: 14px;
+    padding: 14px 12px;
+}
+
+.firststep-ui .step-order {
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+}
+
+.firststep-ui .step.is-doable .step-order {
+    color: #ffffff;
+}
+
+.firststep-ui .step-title a {
+    color: var(--ui-primary);
+    font-weight: 600;
+}
+
+.firststep-ui .wrap {
+    padding-left: 20px;
+    padding-right: 20px;
+}
+
+.firststep-ui .wrap h1 {
+    font-size: 20px;
+    line-height: 1.5;
+}
+
+.firststep-ui .wrap h2 {
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.firststep-ui .wrap button {
+    min-height: 44px;
+    border-radius: 12px;
+}
+
+.firststep-learning-progress {
+    margin-bottom: 20px;
+}
+
+.firststep-progress-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    color: var(--ui-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.firststep-learning-progress progress {
+    display: block;
+    width: 100%;
+    height: 8px;
+    appearance: none;
+    border: none;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--ui-border);
+    accent-color: var(--ui-primary);
+}
+
+.firststep-learning-progress progress::-webkit-progress-bar {
+    background: var(--ui-border);
+    border-radius: 999px;
+}
+
+.firststep-learning-progress progress::-webkit-progress-value {
+    background: var(--ui-primary);
+    border-radius: 999px;
+}
+
+.firststep-learning-progress progress::-moz-progress-bar {
+    background: var(--ui-primary);
+    border-radius: 999px;
+}
+
+.firststep-brand-name {
+    margin-bottom: 10px;
+    color: #bfdbfe;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: .04em;
+}
+
+.firststep-front .hero-title {
+    font-size: clamp(25px, 7.5vw, 30px);
+}
+
+.firststep-front .app-container {
+    padding-top: max(32px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(28px, env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 360px) {
+    .firststep-ui .app-main,
+    .firststep-ui .todo-main,
+    .firststep-ui .wrap {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    .firststep-nav .firststep-nav-item {
+        font-size: 10px;
+    }
+}
+
+
+/* ブラウザ確認後の微調整 */
+
+.firststep-ui .firststep-progress {
+    width: 100%;
+    max-width: var(--ui-width);
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: 0 20px calc(
+        var(--ui-nav-height) + 20px
+        + env(safe-area-inset-bottom, 0px)
+    );
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    box-shadow: 0 8px 32px rgba(15, 23, 42, .08);
+    overflow-wrap: anywhere;
+}
+
+.firststep-progress .app-header {
+    margin: 0 -20px 20px;
+}
+
+.firststep-progress section {
+    padding: 16px;
+    margin-bottom: 12px;
+    background: var(--ui-card);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+}
+
+.firststep-progress h2 {
+    margin-bottom: 12px;
+    font-size: 16px;
+}
+
+.firststep-progress h3 {
+    font-size: 14px;
+}
+
+.firststep-progress .rate {
+    color: var(--ui-primary);
+    font-size: 32px;
+}
+
+.firststep-progress .track {
+    background: var(--ui-border);
+    border-radius: 999px;
+}
+
+.firststep-progress .fill {
+    background: var(--ui-primary);
+    border-radius: 999px;
+}
+
+.firststep-progress .stats {
+    font-size: 12px;
+    color: var(--ui-muted);
+}
+
+.firststep-progress .stats strong {
+    color: var(--ui-text);
+}
+
+.firststep-progress .item {
+    border-color: var(--ui-border);
+    font-size: 14px;
+}
+
+.firststep-progress .muted {
+    color: var(--ui-muted);
+    font-size: 12px;
+}
+
+.firststep-progress .unread {
+    border-left: 3px solid var(--ui-primary);
+    background: var(--ui-primary-soft);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.firststep-progress button {
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid var(--ui-border);
+    border-radius: 10px;
+    background: var(--ui-card);
+    color: var(--ui-primary);
+    font-weight: 600;
+}
+
+/* 優先度 */
+
+.firststep-ui .todo-badge.priority-high {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.firststep-ui .todo-badge.priority-medium {
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.firststep-ui .todo-badge.priority-low {
+    background: #f0fdf4;
+    color: #166534;
+}
+
+/* AI提案カードの遷移表示 */
+
+.firststep-ui .card-link {
+    position: relative;
+    padding-right: 34px;
+}
+
+.firststep-ui .card-link::after {
+    content: "";
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-top: 2px solid var(--ui-muted);
+    border-right: 2px solid var(--ui-muted);
+    transform: translateY(-50%) rotate(45deg);
+}
+
+@media (max-width: 414px) {
+    .firststep-ui .firststep-progress {
+        box-shadow: none;
+    }
+}
+
+
+/* 状態保持と未読通知 */
+
+.firststep-nav-icon {
+    position: relative;
+}
+
+.firststep-unread-badge {
+    position: absolute;
+    top: -3px;
+    right: 2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--ui-card);
+    border-radius: 999px;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.firststep-home .style-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+}
+
+.firststep-home .style-pill {
+    font-size: 12px;
+    padding: 7px 10px;
+}
+
+body.firststep-ui.evening-mode {
+    color-scheme: dark;
+    --primary: var(--ui-primary);
+    --primary-soft: var(--ui-primary-soft);
+    --bg: var(--ui-bg);
+    --card-bg: var(--ui-card);
+    --text-main: var(--ui-text);
+    --text-sub: var(--ui-muted);
+    --border: var(--ui-border);
+}
+
+.firststep-ui.evening-mode .todo-card,
+.firststep-ui.evening-mode .card {
+    background: var(--ui-card);
+    color: var(--ui-text);
+    border-color: var(--ui-border);
+}
+
+.firststep-ui.evening-mode input,
+.firststep-ui.evening-mode textarea,
+.firststep-ui.evening-mode select {
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    border-color: var(--ui-border);
+}
+
+.firststep-ui.evening-mode .todo-badge.priority-high {
+    background: #450a0a;
+    color: #fca5a5;
+}
+
+.firststep-ui.evening-mode .todo-badge.priority-medium {
+    background: #451a03;
+    color: #fde68a;
+}
+
+.firststep-ui.evening-mode .todo-badge.priority-low {
+    background: #052e16;
+    color: #86efac;
+}
+
+.firststep-ui.evening-mode .firststep-primary-button,
+.firststep-ui.evening-mode .button,
+.firststep-ui.evening-mode .start-btn,
+.firststep-ui.evening-mode .todo-button,
+.firststep-ui.evening-mode .time-pill.active {
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+/* 戻る矢印は通常のテキストリンクと区別する。 */
+.firststep-ui a.back-link,
+.firststep-ui a.back-link:hover,
+.firststep-ui a.back-link:visited {
+    text-decoration: none;
 }

@@ -78,7 +78,7 @@ try {
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>収集した情報</title>
   <style>
     :root {
@@ -147,13 +147,20 @@ try {
     #msg { text-align: center; font-size: 14px; color: var(--muted); margin-top: 12px; min-height: 1.5em; }
     #msg.error { color: #dc2626; }
   </style>
+  <link rel="stylesheet" href="../../common/ui.css">
 </head>
-<body>
+<body class="firststep-ui firststep-content <?= ($_SESSION['firststep_ui_mode'] ?? 'morning') === 'evening' ? 'evening-mode' : '' ?>">
 <div class="wrap">
-  <p>
-    <a href="../../home.php">ホーム</a> |
-    <a href="../../todo/">ToDo一覧</a>
-  </p>
+  <header class="app-header">
+    <a class="back-link"
+       href="<?= match ($_GET['from'] ?? '') {
+           'home' => '../../home.php',
+           'todo' => '../../todo/',
+           default => '../../ai-suggest/',
+       } ?>"
+       aria-label="一覧へ戻る">←</a>
+    <h1 class="app-title" style="margin: 0;">AI情報収集</h1>
+  </header>
 <?php if (!$task): ?>
   <div class="card empty">ToDoが見つかりません。</div>
 <?php else: ?>
@@ -238,5 +245,24 @@ try {
   </script>
 <?php endif; ?>
 </div>
+<?php
+require_once __DIR__ . '/../../common/ui.php';
+$origin = match ($_GET['from'] ?? '') {
+    'home' => 'home',
+    'todo' => 'todo',
+    default => 'ai',
+};
+
+$resumeUrl = $task !== null
+    ? 'project/pages/info.php?' . http_build_query([
+        'task_id' => $taskId,
+        'from' => $origin,
+    ])
+    : null;
+
+renderFirstStepNavigation(
+    $origin, '../../', 15, $resumeUrl
+);
+?>
 </body>
 </html>

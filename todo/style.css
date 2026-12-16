@@ -282,3 +282,102 @@ body {
     font-size: 13px;
     line-height: 1.6;
 }
+
+
+/* 一覧中心のToDo画面 */
+
+.todo-editor > summary,
+.todo-action-menu > summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.todo-editor > summary::-webkit-details-marker,
+.todo-action-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.todo-editor-body {
+    margin-top: 12px;
+}
+
+.todo-list-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.todo-list-heading .todo-section-label {
+    margin: 0;
+    font-size: 15px;
+    color: var(--ui-text);
+}
+
+.todo-list-heading > span {
+    font-size: 13px;
+    color: var(--ui-muted);
+}
+
+.todo-task {
+    padding: 16px;
+}
+
+.todo-task-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+    align-items: start;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ui-border);
+}
+
+.todo-task-actions > a {
+    padding: 8px 4px;
+    font-size: 12px;
+}
+
+.todo-action-menu {
+    min-width: 0;
+}
+
+.todo-action-menu > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border: 1px solid var(--ui-border);
+    border-radius: 10px;
+    background: var(--ui-card);
+    color: var(--ui-muted);
+    font-weight: bold;
+}
+
+.todo-action-menu[open] {
+    grid-column: 1 / -1;
+}
+
+.todo-menu-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.todo-menu-content form {
+    margin: 0;
+}
+
+.todo-button {
+    min-height: 48px;
+    border-radius: 12px;
+}
+
+.todo-task h3 {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.todo-description:empty {
+    display: none;
+}

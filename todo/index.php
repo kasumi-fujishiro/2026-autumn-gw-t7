@@ -6,18 +6,17 @@ require_once __DIR__ . '/functions.php';
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>ToDoリスト</title>
     <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../common/ui.css">
 </head>
-<body>
+<body class="firststep-ui firststep-content <?= ($_SESSION['firststep_ui_mode'] ?? 'morning') === 'evening' ? 'evening-mode' : '' ?>">
 
 <div class="todo-page">
 
     <header class="todo-header">
-        <a href="../home.php" class="todo-back">
-            <span aria-hidden="true">‹</span> ホーム
-        </a>
+
         <h1>ToDoリスト</h1>
     </header>
 
@@ -27,7 +26,13 @@ require_once __DIR__ . '/functions.php';
             やるべきことを整理し、最初の一歩につなげよう。
         </p>
 
-        <section class="todo-section todo-card">
+        <details class="todo-section todo-editor"
+                 <?= ($editingTask !== null || !empty($errors)) ? 'open' : '' ?>>
+            <summary class="firststep-primary-button">
+                <?= $editingTask !== null ? 'タスクを編集' : '＋ タスクを追加' ?>
+            </summary>
+
+            <div class="todo-card todo-editor-body">
             <h2><?= $editingTask !== null ? 'タスク編集' : '新規タスク登録' ?></h2>
 
             <?php if (!empty($errors)): ?>
@@ -84,10 +89,14 @@ require_once __DIR__ . '/functions.php';
                 <?php endif; ?>
 
             </form>
-        </section>
+            </div>
+        </details>
 
         <section class="todo-section">
-            <h2 class="todo-section-label">タスク一覧</h2>
+            <div class="todo-list-heading">
+                <h2 class="todo-section-label">タスク一覧</h2>
+                <span><?= count($tasks) ?>件</span>
+            </div>
 
             <?php if (empty($tasks)): ?>
 
@@ -102,7 +111,7 @@ require_once __DIR__ . '/functions.php';
                     <article class="todo-card todo-task">
 
                         <div class="todo-task-meta">
-                            <span class="todo-badge">
+                            <span class="todo-badge priority-<?= todoEscape($task['priority']) ?>">
                                 優先度：
                                 <?= todoEscape($priorities[$task['priority']]) ?>
                             </span>
@@ -123,7 +132,7 @@ require_once __DIR__ . '/functions.php';
 
                         <div class="todo-task-actions">
                             <a class="todo-edit"
-                               href="../project/pages/info.php?task_id=<?= todoEscape($task['id']) ?>">
+                               href="../project/pages/info.php?task_id=<?= todoEscape($task['id']) ?>&amp;from=todo">
                                 AI情報収集
                             </a>
                             <a class="todo-edit"
@@ -131,6 +140,9 @@ require_once __DIR__ . '/functions.php';
                                 行動提案
                             </a>
 
+                            <details class="todo-action-menu">
+                                <summary aria-label="タスクの操作">•••</summary>
+                                <div class="todo-menu-content">
                             <a class="todo-edit"
                                href="?edit=<?= todoEscape($task['id']) ?>">
                                 編集
@@ -152,6 +164,8 @@ require_once __DIR__ . '/functions.php';
                                 </button>
 
                             </form>
+                                </div>
+                            </details>
 
                         </div>
 
@@ -166,6 +180,91 @@ require_once __DIR__ . '/functions.php';
     </main>
 
 </div>
+
+<?php
+require_once __DIR__ . '/../common/ui.php';
+$resumeUrl = $editingTask !== null
+    ? 'todo/?edit=' . (int)$editingTask['id']
+    : null;
+
+renderFirstStepNavigation(
+    'todo', '../', 15, $resumeUrl
+);
+?>
+
+<script>
+(() => {
+    const editor = document.querySelector('.todo-editor');
+    const form = editor?.querySelector('form');
+
+    if (!form) return;
+
+    const key = 'firststep.todo.draft.'
+        + <?= json_encode(hash('sha256', $_SESSION['todo_csrf_token'])) ?>;
+    const editId = form.elements.namedItem('task_id')?.value;
+    const draftKey = editId ? key + '.edit.' + editId : key;
+    const names = ['title', 'description', 'deadline', 'priority'];
+    const hasErrors = <?= !empty($errors) ? 'true' : 'false' ?>;
+    let submitting = false;
+
+    function saveDraft() {
+        if (submitting) return;
+
+        const draft = { open: editor.open };
+
+        for (const name of names) {
+            draft[name] = form.elements.namedItem(name).value;
+        }
+
+        try {
+            sessionStorage.setItem(draftKey, JSON.stringify(draft));
+        } catch (_) {
+            // 保存できない場合も通常の登録操作は維持する。
+        }
+    }
+
+    if (!hasErrors) {
+        try {
+            const draft = JSON.parse(sessionStorage.getItem(draftKey));
+
+            if (draft && typeof draft === 'object') {
+                for (const name of names) {
+                    if (typeof draft[name] === 'string') {
+                        form.elements.namedItem(name).value = draft[name];
+                    }
+                }
+
+                editor.open = draft.open === true;
+            }
+        } catch (_) {
+            // 下書きが利用できない場合は初期表示を維持する。
+        }
+    }
+
+    editor.addEventListener('toggle', saveDraft);
+    form.addEventListener('input', saveDraft);
+    form.addEventListener('change', saveDraft);
+    window.addEventListener('pagehide', saveDraft);
+
+    document.querySelector('.todo-cancel a')
+        ?.addEventListener('click', () => {
+            submitting = true;
+            try {
+                sessionStorage.removeItem(draftKey);
+            } catch (_) {}
+        });
+
+    form.addEventListener('submit', () => {
+        submitting = true;
+
+        try {
+            sessionStorage.removeItem(draftKey);
+        } catch (_) {
+            // 通常の登録処理を妨げない。
+        }
+    });
+})();
+</script>
 
 </body>
 </html>

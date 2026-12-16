@@ -36,7 +36,8 @@ if (isset($_GET['reset'])) {
 }
 
 // 空き時間の取得（デフォルト15分）
-$selectedTime = 15;
+$selectedTime = (int)($_SESSION['firststep_ui_time'] ?? 15);
+$selectedTime = max(1, min(180, $selectedTime));
 $calcNotice = '';
 
 if (isset($_GET['arrival']) && preg_match('/^\d{2}:\d{2}$/', $_GET['arrival'])) {
@@ -60,18 +61,24 @@ if (isset($_GET['arrival']) && preg_match('/^\d{2}:\d{2}$/', $_GET['arrival'])) 
 }
 
 // 行き・帰りモード
-$commuteMode = (isset($_GET['mode']) && $_GET['mode'] === 'evening') ? 'evening' : 'morning';
+$requestedMode = $_GET['mode'] ?? $_SESSION['firststep_ui_mode'] ?? 'morning';
+$commuteMode = $requestedMode === 'evening' ? 'evening' : 'morning';
 
 // 乗車スタイル（all: すべて / read: 読むだけ・立ち乗り / active: 操作・クイズ・座れた時）
 $allowedStyles = ['all', 'read', 'active'];
-$selectedStyle = (isset($_GET['style']) && in_array($_GET['style'], $allowedStyles, true))
-    ? $_GET['style']
+$requestedStyle = $_GET['style'] ?? $_SESSION['firststep_ui_style'] ?? 'all';
+$selectedStyle = in_array($requestedStyle, $allowedStyles, true)
+    ? $requestedStyle
     : 'all';
+
+$_SESSION['firststep_ui_time'] = $selectedTime;
+$_SESSION['firststep_ui_mode'] = $commuteMode;
+$_SESSION['firststep_ui_style'] = $selectedStyle;
 
 $styleOptions = [
     'all'    => 'すべて',
-    'read'   => '👀 読むだけ（立ち乗り）',
-    'active' => '✍️ 操作・クイズ（座れた時）',
+    'read'   => '👀 読むだけ',
+    'active' => '✍️ 操作・クイズ',
 ];
 
 $defaultArrival = (new DateTime('+20 minutes', new DateTimeZone('Asia/Tokyo')))->format('H:i');
@@ -116,6 +123,7 @@ foreach ($recommendedSteps as $step) {
     if ($step['type'] === 'read') {
         $startUrl = 'project/pages/info.php?' . http_build_query([
             'task_id' => $step['task_id'],
+            'from' => 'home',
         ]);
     } elseif ($step['type'] === 'quiz') {
         $quiz = findLearningQuiz(
@@ -153,7 +161,7 @@ function h($str) {
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FirstStep AI - ホーム</title>
   <style>
     :root {
@@ -521,15 +529,18 @@ function h($str) {
       opacity: 1;
     }
   </style>
+  <link rel="stylesheet" href="./common/ui.css">
 </head>
-<body class="<?= $commuteMode === 'evening' ? 'evening-mode' : '' ?>">
+<body class="firststep-ui firststep-home <?= $commuteMode === 'evening' ? 'evening-mode' : '' ?>">
 
 <div class="app-container">
   <!-- ヘッダー -->
   <header>
     <div class="header-left">
-      <a href="front.php" class="back-btn" title="タイトルへ戻る">←</a>
-      <span class="header-title">FirstStep AI</span>
+
+      <a href="front.php" class="header-title"
+         style="color: inherit; text-decoration: none;"
+         aria-label="タイトル画面へ戻る">FirstStep AI</a>
     </div>
 
     <div class="mode-toggle">
@@ -624,30 +635,48 @@ function h($str) {
     </section>
   </main>
 
-  <!-- ボトムナビ -->
-  <nav class="bottom-nav">
-    <a href="home.php" class="nav-item active">
-      <span class="nav-icon">🏠</span>
-      <span>ホーム</span>
-    </a>
-    <button type="button" class="nav-item" onclick="location.href='todo/'">
-      <span class="nav-icon">📝</span>
-      <span>ToDo追加</span>
-    </button>
-    <button type="button" class="nav-item" onclick="location.href='ai-suggest/?time=<?= min($selectedTime, 120) ?>'">
-      <span class="nav-icon">🤖</span>
-      <span>AI準備済</span>
-    </button>
-    <button type="button" class="nav-item" onclick="location.href='progress.php'">
-      <span class="nav-icon">📊</span>
-      <span>進捗・通知</span>
-    </button>
-  </nav>
+
 
   <div id="toast" class="toast"></div>
 </div>
 
 <script>
+  (() => {
+    const drawer = document.getElementById('arrivalDrawer');
+    const input = drawer.querySelector('[name="arrival"]');
+    const key = 'firststep.arrival.draft';
+    let submitting = false;
+
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(key));
+
+      if (draft && !drawer.classList.contains('open')) {
+        drawer.classList.toggle('open', draft.open === true);
+        if (typeof draft.value === 'string') {
+          input.value = draft.value;
+        }
+      }
+    } catch (_) {}
+
+    window.addEventListener('pagehide', () => {
+      if (submitting) return;
+
+      try {
+        sessionStorage.setItem(key, JSON.stringify({
+          open: drawer.classList.contains('open'),
+          value: input.value
+        }));
+      } catch (_) {}
+    });
+
+    drawer.addEventListener('submit', () => {
+      submitting = true;
+      try {
+        sessionStorage.removeItem(key);
+      } catch (_) {}
+    });
+  })();
+
   function toggleArrivalDrawer() {
     document.getElementById('arrivalDrawer').classList.toggle('open');
   }
@@ -660,5 +689,9 @@ function h($str) {
   }
 </script>
 
+<?php
+require_once __DIR__ . '/./common/ui.php';
+renderFirstStepNavigation('home', './', $selectedTime);
+?>
 </body>
 </html>

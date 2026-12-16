@@ -179,18 +179,30 @@ function quiz_url(int $minutes, array $answers = [], bool $shows_feedback = fals
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FirstStep AI - 学習</title>
   <link rel="stylesheet" href="../ai-suggest/assets/style.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../common/ui.css">
 </head>
-<body>
+<body class="firststep-ui firststep-content <?= ($_SESSION['firststep_ui_mode'] ?? 'morning') === 'evening' ? 'evening-mode' : '' ?>">
   <div class="app">
     <header class="app-header">
-      <a class="back-link" href="../home.php?time=<?= $minutes ?>" aria-label="ホームへ戻る">←</a>
+      <a class="back-link" href="../home.php" aria-label="ホームへ戻る">←</a>
       <h1 class="app-title"><?= escape_html($quizTitle) ?></h1>
     </header>
     <main class="app-main">
+    <?php if ($total_count > 0 && $screen !== 'start'): ?>
+      <div class="firststep-learning-progress">
+        <div class="firststep-progress-label">
+          <span>学習の進捗</span>
+          <span><?= $answered_count ?> / <?= $total_count ?>問</span>
+        </div>
+        <progress value="<?= $answered_count ?>"
+                  max="<?= $total_count ?>"
+                  aria-label="学習の進捗"></progress>
+      </div>
+    <?php endif; ?>
     <?php if ($screen === 'start'): ?>
       <section class="card">
         <p class="card-title"><?= escape_html($quizTitle) ?></p>
@@ -256,9 +268,20 @@ function quiz_url(int $minutes, array $answers = [], bool $shows_feedback = fals
       <?php else: ?>
         <a class="button" href="<?= escape_html(quiz_url($minutes)) ?>">もう一度解く</a>
       <?php endif; ?>
-      <a class="button" href="../home.php?time=<?= $minutes ?>">ホームへ戻る</a>
+      <a class="button" href="../home.php">ホームへ戻る</a>
     <?php endif; ?>
     </main>
   </div>
+<?php
+require_once __DIR__ . '/../common/ui.php';
+$resumeUrl = $integrated && $screen !== 'result'
+    ? 'learning/index.php?' . http_build_query([
+        'step_id' => $stepId,
+        'time' => $minutes,
+    ])
+    : null;
+
+renderFirstStepNavigation('ai', '../', $minutes, $resumeUrl);
+?>
 </body>
 </html>

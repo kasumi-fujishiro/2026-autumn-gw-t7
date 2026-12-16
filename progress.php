@@ -76,7 +76,7 @@ $rate = max(0, min(100, (int)$summary['completion_rate']));
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>進捗・通知 | FirstStep AI</title>
 <style>
 * { box-sizing: border-box; }
@@ -153,12 +153,13 @@ button {
     margin-top: 8px;
 }
 </style>
+  <link rel="stylesheet" href="./common/ui.css">
 </head>
-<body>
-<main>
-    <header>
-        <a href="home.php" aria-label="ホームへ戻る">←</a>
-        <h1>進捗・通知</h1>
+<body class="firststep-ui firststep-content <?= ($_SESSION['firststep_ui_mode'] ?? 'morning') === 'evening' ? 'evening-mode' : '' ?>">
+<main class="firststep-progress">
+    <header class="app-header">
+
+        <h1 class="app-title">進捗・通知</h1>
     </header>
 
     <section>
@@ -231,5 +232,9 @@ button {
         <?php endforeach; ?>
     </section>
 </main>
+<?php
+require_once __DIR__ . '/./common/ui.php';
+renderFirstStepNavigation('progress', './', 15);
+?>
 </body>
 </html>
