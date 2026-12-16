@@ -1,15 +1,30 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config/env.php';
+
 const COMMON_DB_BUSY_TIMEOUT = 5000;
-const COMMON_DB_SCHEMA_VERSION = 1;
-const COMMON_DB_REQUIRED_TABLES = ['users', 'tasks'];
+const COMMON_DB_SCHEMA_VERSION = 3;
+const COMMON_DB_REQUIRED_TABLES = [
+    'users',
+    'tasks',
+    'task_info',
+    'collect_log',
+    'task_plans',
+    'task_steps',
+    'notifications',
+    'progress_history',
+    'learning_contents',
+    'learning_history',
+];
 
 /**
  * DBの保存先を取得し、公開範囲外であることを確認する。
  */
 function getCommonDatabasePath(): string
 {
+    loadCommonEnv();
+
     $path = getenv('DB_PATH');
 
     if ($path === false || trim($path) === '') {

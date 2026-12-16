@@ -111,7 +111,7 @@ dbTestCheck(
 
 dbTestCheck(
     'スキーマバージョン',
-    ($settings['schema_version'] ?? null) === 1
+    ($settings['schema_version'] ?? null) === 3
 );
 
 dbTestCheck(
@@ -213,7 +213,7 @@ dbTestCheck(
 $missingTablePath = $directory . '/missing-table.sqlite';
 
 $pdo = new PDO('sqlite:' . $missingTablePath);
-$pdo->exec('PRAGMA user_version = 1');
+$pdo->exec('PRAGMA user_version = 3');
 $pdo->exec(
     'CREATE TABLE users (
         id INTEGER PRIMARY KEY,

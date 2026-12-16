@@ -6,6 +6,7 @@ require_once __DIR__ . '/test_helpers.php';
 $directory = dbTestCreateDirectory();
 $fixtureRoot = $directory . '/fixture';
 $fixtureDatabase = $fixtureRoot . '/database';
+$fixtureConfig = $fixtureRoot . '/config';
 $dbPath = $directory . '/failed.sqlite';
 
 // 元のファイルが変更されていないことを確認するため、
@@ -30,6 +31,11 @@ try {
     // 一時ディレクトリ内に検証環境を作成する。
     $prepared = mkdir($fixtureRoot, 0700)
         && mkdir($fixtureDatabase, 0700)
+        && mkdir($fixtureConfig, 0700)
+        && copy(
+            DB_TEST_ROOT . '/../config/env.php',
+            $fixtureConfig . '/env.php'
+        )
         && copy(
             DB_TEST_ROOT . '/connection.php',
             $fixtureDatabase . '/connection.php'
@@ -128,6 +134,10 @@ SQL;
     // 作成した階層を内側から順番に削除する。
     if (is_dir($fixtureDatabase)) {
         dbTestRemoveDirectory($fixtureDatabase);
+    }
+
+    if (is_dir($fixtureConfig)) {
+        dbTestRemoveDirectory($fixtureConfig);
     }
 
     if (is_dir($fixtureRoot)) {

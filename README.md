@@ -61,18 +61,82 @@ AIが自分に必要な情報を先回りして調べてくれるため、新し
 ```bash
 mkdir -p -m 700 "$HOME/Desktop/2026-autumn-gw-t7-data"
 export DB_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/app.sqlite"
+# 新規DBまたはVersion 3のDBの場合のみ実行
+# Version 1・2の既存DBの場合は実行せず、下記の更新手順へ進む
 php database/init.php
 ```
+
+既存のVersion 1またはVersion 2の共通DBを使用する場合は、
+アプリケーションを停止し、バックアップを取得してから、
+同じDB_PATHを指定して以下を実行する。
+
+```bash
+php database/migrate.php
+```
+
+新規DBはVersion 3として初期化されるため、
+マイグレーションは不要。
 
 DBファイルはリポジトリおよびWeb公開範囲の外に配置する。
 保存先は各自の環境に合わせて変更してよい。
 
-PHPの開発用サーバーは、DB_PATHを設定したターミナルから起動する。
+DB_PATHはリポジトリ直下の `.env` に設定することもできる。
+`.env` には展開済みの絶対パスを記載する。
+実行環境で設定済みの環境変数は `.env` より優先される。
+PHPの開発用サーバーを起動する前に、いずれかの方法で設定する。
 
 詳細な動作環境・初期化・接続方法・テストの実行方法は [database/README.md](database/README.md) を参照する。
 
-現時点では共通DB基盤のみを実装しており、各担当の既存機能との接続は段階的に行う。
+共通DB基盤および匿名セッション基盤を実装し、②ToDoリストとの接続を完了している。他の担当機能との接続は段階的に行う。
 
+### 共通セッション・ユーザー識別の利用
+
+ログイン機能を使用せず、PHPセッションによって匿名ユーザーを識別する。
+
+共通DBの初期設定に加え、以下を実行する。
+
+```bash
+mkdir -p -m 700 "$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+export SESSION_SAVE_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/sessions"
+```
+
+保存先はリポジトリおよびWeb公開範囲の外に配置し、権限を700に設定する。
+
+共通DBとセッションの環境変数を設定したターミナルからPHPサーバーを起動する。
+
+各機能では、画面出力およびDBトランザクションの開始前にcommon/user.phpのgetCurrentUserId()を呼び出す。
+
+有効期限は最終利用から30日とし、継続利用時に延長する。
+
+②ToDoリストでは共通セッションとの統合およびタスクの所有者確認を実装済み。他の担当機能については後続の実装で対応する。
+
+詳細は [common/README.md](common/README.md) を参照する。
+
+共通セッションのテストはリポジトリのルートから実行する。
+
+```bash
+php common/tests/test_session.php
+php common/tests/test_user.php
+php common/tests/test_expiration.php
+php common/tests/test_web_security.php
+```
+
+共通セッション基盤の自動テストは116件成功、失敗0件を確認済み。
+
+共通DB・セッションの環境変数はリポジトリ直下の.envからも読み込める。実行環境で設定済みの環境変数を優先する。公開環境では設定ファイルへのアクセス制限を事前に検証する。
+
+
+### ②ToDoリストの利用
+
+共通DBとセッションの初期設定を行ったうえで、リポジトリのルートからPHPサーバーを起動する。
+
+ブラウザで http://localhost:8000/todo/ にアクセスする。
+
+タスクは共通DBに永続化され、匿名ユーザーごとに管理される。
+
+起動方法・データ仕様・テスト手順は [todo/README.md](todo/README.md) を参照する。
+
+ToDoの自動テストは112件成功、失敗0件を確認済み。
 
 ## ドキュメント
 
@@ -81,6 +145,7 @@ PHPの開発用サーバーは、DB_PATHを設定したターミナルから起�
 - [docs/decisions.md](docs/decisions.md) — 全員で統一する事項（技術・デザイン・DB）の決定記録
 - [docs/database-design.md](docs/database-design.md) — 共通データベースの設計書
 - [database/README.md](database/README.md) — 共通DBの初期設定・接続方法・テスト手順
+- [common/README.md](common/README.md) — 共通セッション・匿名ユーザー識別の設定・利用方法・テスト手順
 
 ## ④AI行動提案（ai-suggest）の動かし方
 
@@ -124,8 +189,18 @@ php ai-suggest/tests/plan_generator_test.php
 
 ## 共通環境設定
 
-③AI情報収集と④AI行動提案は、
+共通DB・匿名セッション・③AI情報収集・④AI行動提案は、
 リポジトリ直下の.envを共通で使用する。
+
+設定項目は以下の4種類とする。
+
+- DB_PATH：共通DBの絶対パス
+- SESSION_SAVE_PATH：セッション保存先の絶対パス
+- GEMINI_API_KEY：GeminiのAPIキー
+- GEMINI_MODEL：使用するGeminiモデル
+
+設定例は.env.exampleを参照する。
+既存のexportによる設定方法も引き続き利用できる。
 
 環境変数の読み込み処理はconfig/env.phpに統一する。
 既存のproject/lib/env.phpは互換用の接続口として維持する。

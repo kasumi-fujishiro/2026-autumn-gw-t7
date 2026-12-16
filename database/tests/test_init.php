@@ -67,7 +67,7 @@ dbTestCheck(
     'スキーマバージョンの設定',
     (int) $pdo->query(
         'PRAGMA user_version'
-    )->fetchColumn() === 1
+    )->fetchColumn() === 3
 );
 
 dbTestCheck(
@@ -90,6 +90,22 @@ dbTestCheck(
         'PRAGMA integrity_check'
     )->fetchColumn() === 'ok'
 );
+
+foreach ([
+    'task_info',
+    'collect_log',
+    'task_plans',
+    'task_steps',
+    'notifications',
+    'progress_history',
+    'learning_contents',
+    'learning_history'
+] as $table) {
+    dbTestCheck(
+        $table . 'テーブルの生成',
+        in_array($table, $tables, true)
+    );
+}
 
 // 再初期化によって既存データが失われないことを確認する。
 $now = time();
