@@ -1,21 +1,32 @@
 <?php
 declare(strict_types=1);
 
-// 提案データの取り出し口。画面は必ずここを通してデータを取る。
-// LLM APIが決まったら、このファイルの中身だけをAPI呼び出しに差し替える。
+require_once __DIR__ . '/../../database/repositories/planner.php';
 
-function find_all_suggestions(): array
+// 本人の未完了タスクに対する最新の計画を取得する。
+function find_all_suggestions(int $user_id): array
 {
-    // require_once だと2回目以降に true が返ってしまうため、毎回配列が返る require を使う
-    return require __DIR__ . '/../data/dummy_suggestions.php';
+    return plannerGetSuggestions(getCommonPdo(), $user_id);
 }
 
-function find_suggestion_by_task_id(int $task_id): ?array
+// 本人の指定タスクに対する最新の計画を取得する。
+function find_suggestion_by_task_id(int $user_id, int $task_id): ?array
 {
-    foreach (find_all_suggestions() as $suggestion) {
-        if ($suggestion['task_id'] === $task_id) {
-            return $suggestion;
-        }
+    return plannerGetLatestPlan(
+        getCommonPdo(),
+        $user_id,
+        $task_id
+    );
+}
+
+// 共通DBのUnixタイムスタンプを日本時間で表示する。
+function format_suggestion_deadline(?int $deadline, string $format): string
+{
+    if ($deadline === null) {
+        return '未設定';
     }
-    return null;
+
+    return (new DateTimeImmutable('@' . $deadline))
+        ->setTimezone(new DateTimeZone('Asia/Tokyo'))
+        ->format($format);
 }

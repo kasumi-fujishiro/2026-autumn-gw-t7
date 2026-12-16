@@ -148,7 +148,7 @@ function plannerGetSuggestions(
 ): array {
     $stmt = $pdo->prepare(
         'SELECT t.id AS task_id,
-                t.title AS task_title,
+                t.title AS task_title, t.deadline,
                 p.id AS plan_id, p.direction,
                 p.created_at,
                 s.id AS step_id,
@@ -185,6 +185,9 @@ function plannerGetSuggestions(
             $suggestions[$taskId] = [
                 'task_id' => $taskId,
                 'task_title' => $row['task_title'],
+                'deadline' => $row['deadline'] === null
+                    ? null
+                    : (int) $row['deadline'],
                 'plan_id' => (int) $row['plan_id'],
                 'direction' => $row['direction'],
                 'created_at' => (int) $row['created_at'],
