@@ -31,3 +31,14 @@ venv/
 *.sqlite3
 *.sqlite
 *.db
+
+# SQLiteの補助ファイル
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db-journal
+*.db-wal
+*.db-shm

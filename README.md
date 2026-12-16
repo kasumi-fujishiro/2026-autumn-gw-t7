@@ -52,11 +52,35 @@ AIが自分に必要な情報を先回りして調べてくれるため、新し
 
 > 使用技術が決まり次第、環境構築手順（依存パッケージのインストール・`.env` の設定・起動方法）をここに追記する。
 
+### 共通データベースの利用
+
+共通データベースにはSQLiteを使用し、PHPのPDOで接続する。
+
+共通DBを利用する機能の開発時には、以下の初期設定を行う。
+
+```bash
+mkdir -p -m 700 "$HOME/Desktop/2026-autumn-gw-t7-data"
+export DB_PATH="$HOME/Desktop/2026-autumn-gw-t7-data/app.sqlite"
+php database/init.php
+```
+
+DBファイルはリポジトリおよびWeb公開範囲の外に配置する。
+保存先は各自の環境に合わせて変更してよい。
+
+PHPの開発用サーバーは、DB_PATHを設定したターミナルから起動する。
+
+詳細な動作環境・初期化・接続方法・テストの実行方法は [database/README.md](database/README.md) を参照する。
+
+現時点では共通DB基盤のみを実装しており、各担当の既存機能との接続は段階的に行う。
+
+
 ## ドキュメント
 
 - [AGENTS.md](AGENTS.md) — AIエージェント利用時を含むチーム共通ルール（`CLAUDE.md` から読み込まれる）
 - [CONTRIBUTING.md](CONTRIBUTING.md) — ブランチ運用・コミット規約・PRの流れ
 - [docs/decisions.md](docs/decisions.md) — 全員で統一する事項（技術・デザイン・DB）の決定記録
+- [docs/database-design.md](docs/database-design.md) — 共通データベースの設計書
+- [database/README.md](database/README.md) — 共通DBの初期設定・接続方法・テスト手順
 
 ## ④AI行動提案（ai-suggest）の動かし方
 
