@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../ai-suggest/lib/html.php';
 require_once __DIR__ . '/lib/quiz.php';
 require_once __DIR__ . '/lib/session.php';
+require_once __DIR__ . '/lib/quiz_generator.php';
 
 $minutes = normalize_learning_minutes($_GET['time'] ?? null);
 $all_questions = require __DIR__ . '/data/dummy_quiz.php';
@@ -13,6 +14,8 @@ $integrated = array_key_exists('step_id', $_GET);
 $learningError = null;
 $state = null;
 $quizTitle = 'VPCクイズ';
+$needsGeneration = false;
+$generationError = null;
 
 if ($integrated) {
     try {
@@ -32,14 +35,49 @@ if ($integrated) {
 
         $quiz = findLearningQuiz($pdo, $userId, $stepId);
 
-        if ($quiz === null) {
-            http_response_code(404);
-            exit('利用可能なクイズ教材がありません。');
-        }
-
-        $quizTitle = $quiz['title'];
         $csrfToken = getLearningCsrfToken();
-        $state = $_SESSION['learning_quiz'] ?? null;
+
+        if ($quiz === null) {
+            $stepContext = findQuizStepContext($pdo, $userId, $stepId);
+
+            if ($stepContext === null) {
+                http_response_code(404);
+                exit('利用可能なクイズ教材がありません。');
+            }
+
+            $needsGeneration = true;
+            $quizTitle = $stepContext['step_title'];
+
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                if (
+                    !validateLearningCsrfToken($_POST['csrf_token'] ?? null)
+                    || ($_POST['action'] ?? '') !== 'generate'
+                ) {
+                    http_response_code(403);
+                    exit('不正なリクエストです。');
+                }
+
+                // 開くたびではなく、ボタンを押したときだけGeminiを呼ぶ（利用枠を使いすぎないため）
+                $generation = generate_and_save_quiz($pdo, $userId, $stepId);
+
+                if ($generation['ok']) {
+                    header(
+                        'Location: index.php?' . http_build_query([
+                            'time' => $minutes,
+                            'step_id' => $stepId,
+                        ]),
+                        true,
+                        303
+                    );
+                    exit;
+                }
+
+                $generationError = $generation['error'];
+            }
+        } else {
+            $quizTitle = $quiz['title'];
+        }
+        $state = $needsGeneration ? null : ($_SESSION['learning_quiz'] ?? null);
 
         if (
             !is_array($state)
@@ -49,7 +87,7 @@ if ($integrated) {
             $state = null;
         }
 
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!$needsGeneration && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!validateLearningCsrfToken($_POST['csrf_token'] ?? null)) {
                 http_response_code(403);
                 exit('不正なリクエストです。');
@@ -147,7 +185,9 @@ if ($answered_count > 0 && ($_GET['view'] ?? null) === 'feedback') {
 }
 
 if ($integrated) {
-    if ($state === null) {
+    if ($needsGeneration) {
+        $screen = 'generate';
+    } elseif ($state === null) {
         $screen = 'start';
     } else {
         $questions = $state['questions'];
@@ -192,7 +232,7 @@ function quiz_url(int $minutes, array $answers = [], bool $shows_feedback = fals
       <h1 class="app-title"><?= escape_html($quizTitle) ?></h1>
     </header>
     <main class="app-main">
-    <?php if ($total_count > 0 && $screen !== 'start'): ?>
+    <?php if ($total_count > 0 && $screen !== 'start' && $screen !== 'generate'): ?>
       <div class="firststep-learning-progress">
         <div class="firststep-progress-label">
           <span>学習の進捗</span>
@@ -203,7 +243,20 @@ function quiz_url(int $minutes, array $answers = [], bool $shows_feedback = fals
                   aria-label="学習の進捗"></progress>
       </div>
     <?php endif; ?>
-    <?php if ($screen === 'start'): ?>
+    <?php if ($screen === 'generate'): ?>
+      <section class="card">
+        <p class="card-title"><?= escape_html($quizTitle) ?></p>
+        <p class="card-sub">このステップのクイズはまだありません。AIで作ります（10〜30秒ほどかかります）。</p>
+      </section>
+      <?php if ($generationError !== null): ?>
+        <p class="notice"><?= escape_html($generationError) ?>。もう一度お試しください。</p>
+      <?php endif; ?>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="<?= escape_html($csrfToken) ?>">
+        <input type="hidden" name="action" value="generate">
+        <button class="button" type="submit">AIでクイズを作る</button>
+      </form>
+    <?php elseif ($screen === 'start'): ?>
       <section class="card">
         <p class="card-title"><?= escape_html($quizTitle) ?></p>
         <p class="card-sub"><?= $minutes ?>分コース</p>

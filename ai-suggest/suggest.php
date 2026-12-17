@@ -53,8 +53,6 @@ $quizUrls = [];
 
 if ($suggestion !== null) {
     try {
-        $pdo = getCommonPdo();
-
         foreach ($suggestion['steps'] as $step) {
             if (
                 $step['type'] !== 'quiz'
@@ -64,13 +62,12 @@ if ($suggestion !== null) {
                 continue;
             }
 
-            if (findLearningQuiz($pdo, $user_id, $step['step_id']) !== null) {
-                $quizUrls[$step['step_id']] =
-                    '../learning/index.php?' . http_build_query([
-                        'step_id' => $step['step_id'],
-                        'time' => minutes_left_for_step($step),
-                    ]);
-            }
+            // 教材が無い場合は、学習画面でAIが作る
+            $quizUrls[$step['step_id']] =
+                '../learning/index.php?' . http_build_query([
+                    'step_id' => $step['step_id'],
+                    'time' => minutes_left_for_step($step),
+                ]);
         }
     } catch (RuntimeException $exception) {
         error_log('Learning content lookup failed.');
