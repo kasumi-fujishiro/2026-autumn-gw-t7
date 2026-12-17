@@ -108,7 +108,8 @@ function todoFormatTask(array $task): array
             : (new DateTimeImmutable('@' . $task['deadline']))
                 ->setTimezone(new DateTimeZone('Asia/Tokyo')),
         'priority' => $task['priority'],
-        'status' => $task['status']
+        'status' => $task['status'],
+        'has_plan' => (bool) ($task['has_plan'] ?? false)
     ];
 }
 

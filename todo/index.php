@@ -140,10 +140,16 @@ require_once __DIR__ . '/functions.php';
                                href="../project/pages/info.php?task_id=<?= todoEscape($task['id']) ?>&amp;from=todo">
                                 AI情報収集
                             </a>
-                            <a class="todo-edit"
-                               href="../ai-suggest/suggest.php?task_id=<?= todoEscape($task['id']) ?>">
-                                行動提案
-                            </a>
+                            <?php if ($task['status'] === 'completed' && !$task['has_plan']): ?>
+                                <button type="button" class="todo-edit todo-plan-disabled" disabled>
+                                    計画なし
+                                </button>
+                            <?php else: ?>
+                                <a class="todo-edit"
+                                   href="../ai-suggest/suggest.php?task_id=<?= todoEscape($task['id']) ?>">
+                                    <?= $task['status'] === 'completed' ? '計画を確認' : '行動提案' ?>
+                                </a>
+                            <?php endif; ?>
 
                             <form method="post" action="./"
                                   class="todo-status-form">

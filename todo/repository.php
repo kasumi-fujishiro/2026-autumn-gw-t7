@@ -9,12 +9,17 @@ function todoGetTasks(int $userId): array
     $pdo = getCommonPdo();
 
     $stmt = $pdo->prepare(
-        'SELECT id, title, memo, deadline, priority,
-                status, created_at, updated_at
-         FROM tasks
-         WHERE user_id = :user_id
-           AND deleted_at IS NULL
-         ORDER BY id ASC'
+        'SELECT t.id, t.title, t.memo, t.deadline, t.priority,
+                t.status, t.created_at, t.updated_at,
+                EXISTS (
+                    SELECT 1
+                    FROM task_plans AS p
+                    WHERE p.task_id = t.id
+                ) AS has_plan
+         FROM tasks AS t
+         WHERE t.user_id = :user_id
+           AND t.deleted_at IS NULL
+         ORDER BY t.id ASC'
     );
 
     $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);

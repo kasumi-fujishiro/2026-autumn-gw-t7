@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../common/tests/test_helpers.php';
 require_once __DIR__ . '/../../common/user.php';
 require_once __DIR__ . '/../repository.php';
+require_once __DIR__ . '/../../database/repositories/planner.php';
 
 commonTestCreateEnvironment();
 
@@ -209,6 +210,119 @@ commonTestCheck(
 commonTestCheck(
     '削除済みタスクの履歴は非表示になる',
     progressGetHistory($pdo, $userA) === []
+);
+
+// 行動計画の有無と完了状態の連携を確認する。
+$plannedTaskId = todoCreateTask(
+    $userA, '計画ありの検証', '', null, 'high'
+);
+
+$unplannedTaskId = todoCreateTask(
+    $userA, '計画なしの検証', '', null, 'medium'
+);
+
+$plan = [
+    'direction' => '少しずつ復習する。',
+    'steps' => [
+        [
+            'title' => '英単語を確認する',
+            'minutes' => 5,
+            'type' => 'read',
+            'reason' => '空き時間を活用するため。',
+        ],
+    ],
+];
+
+commonTestCheck(
+    '計画を保存できる',
+    (bool) plannerSavePlan(
+        $pdo, $userA, $plannedTaskId, $plan, $now
+    )
+);
+
+$tasksById = array_column(
+    todoGetTasks($userA), null, 'id'
+);
+
+commonTestCheck(
+    '未完了・計画ありを正しく判定する',
+    $tasksById[$plannedTaskId]['status'] === 'pending'
+        && (bool) $tasksById[$plannedTaskId]['has_plan']
+);
+
+commonTestCheck(
+    '未完了・計画なしを正しく判定する',
+    $tasksById[$unplannedTaskId]['status'] === 'pending'
+        && !(bool) $tasksById[$unplannedTaskId]['has_plan']
+);
+
+commonTestCheck(
+    '計画ありのタスクを完了できる',
+    todoSetTaskCompleted($userA, $plannedTaskId, true)
+);
+
+commonTestCheck(
+    '計画なしのタスクを完了できる',
+    todoSetTaskCompleted($userA, $unplannedTaskId, true)
+);
+
+$tasksById = array_column(
+    todoGetTasks($userA), null, 'id'
+);
+
+commonTestCheck(
+    '完了済み・計画ありを正しく判定する',
+    $tasksById[$plannedTaskId]['status'] === 'completed'
+        && (bool) $tasksById[$plannedTaskId]['has_plan']
+);
+
+commonTestCheck(
+    '完了済み・計画なしを正しく判定する',
+    $tasksById[$unplannedTaskId]['status'] === 'completed'
+        && !(bool) $tasksById[$unplannedTaskId]['has_plan']
+);
+
+commonTestCheck(
+    '完了後も既存計画を取得できる',
+    plannerGetLatestPlan(
+        $pdo, $userA, $plannedTaskId
+    ) !== null
+);
+
+commonTestCheck(
+    '計画のない完了済みタスクには計画が存在しない',
+    plannerGetLatestPlan(
+        $pdo, $userA, $unplannedTaskId
+    ) === null
+);
+
+commonTestCheck(
+    '他ユーザーの一覧に計画ありタスクが混入しない',
+    !in_array(
+        $plannedTaskId,
+        array_column(todoGetTasks($userB), 'id'),
+        true
+    )
+);
+
+commonTestCheck(
+    '計画ありのタスクを未完了に戻せる',
+    todoSetTaskCompleted($userA, $plannedTaskId, false)
+);
+
+$tasksById = array_column(
+    todoGetTasks($userA), null, 'id'
+);
+
+commonTestCheck(
+    '未完了に戻しても既存計画とステップを保持する',
+    $tasksById[$plannedTaskId]['status'] === 'pending'
+        && (bool) $tasksById[$plannedTaskId]['has_plan']
+        && count(
+            plannerGetLatestPlan(
+                $pdo, $userA, $plannedTaskId
+            )['steps'] ?? []
+        ) === 1
 );
 
 commonTestCheck(

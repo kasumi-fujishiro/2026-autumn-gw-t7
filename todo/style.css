@@ -461,3 +461,14 @@ body {
 .todo-status-button {
     flex: 1;
 }
+
+
+/* 完了済みで行動計画がないタスク */
+.todo-task-actions > .todo-plan-disabled {
+    background: var(--ui-card);
+    color: var(--ui-muted);
+    border: 1px solid var(--ui-border);
+    font-size: 12px;
+    cursor: default;
+    opacity: 0.7;
+}
