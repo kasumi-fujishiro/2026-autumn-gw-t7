@@ -8,8 +8,6 @@ require_once __DIR__ . '/step_generation_prompt.php';
 // ③と共通の環境変数ローダーを利用する。
 require_once __DIR__ . '/../../config/env.php';
 
-// APIキーはチーム共通で、リポジトリ直下の .env に置く
-const ROOT_ENV_FILE_PATH = __DIR__ . '/../../.env';
 // ③（project/lib/gemini.php）と同じ初期値にする
 const GEMINI_DEFAULT_MODEL = 'gemini-3.7-flash';
 // モデル名は URL に入るため、英小文字・数字・「.」「-」以外は受け付けない
@@ -45,7 +43,8 @@ function generate_plan(
  */
 function request_gemini_with_env_settings(string $prompt): array
 {
-    loadCommonEnv(ROOT_ENV_FILE_PATH);
+    // APIキーはチーム共通で、リポジトリ直下の .env に置く（引数なしでその .env を読む）
+    loadCommonEnv();
     $settings = read_gemini_settings(getenv('GEMINI_API_KEY'), getenv('GEMINI_MODEL'));
     if ($settings['ok'] !== true) {
         return $settings;

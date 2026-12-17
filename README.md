@@ -273,9 +273,11 @@ ToDoの自動テストは112件成功、失敗0件を確認済み。
 ブラウザで http://localhost:8000/ai-suggest/ を開く。
 
 本人のタスクに保存された行動計画を表示する。
-計画が存在しない場合は空状態を表示する。
+計画がまだないタスクは「計画がまだないタスク」欄に出し、「AIで計画を作る」ボタンで Gemini に計画を作らせて保存する。
+詳細画面の「AIで計画を作り直す」ボタンでは、新しい計画として保存する（古い計画は残る）。
+ボタンの送り先は `ai-suggest/create_plan.php`（POST と CSRF トークンが必要）。
 
-Geminiによる計画生成・保存処理の画面接続は後続の実装で対応する。
+APIキーが未設定のときや Gemini の呼び出しに失敗したときは、何も保存せず「計画を作れませんでした」と表示する。
 
 テストの実行（リポジトリのルートで実行）：
 
@@ -285,6 +287,7 @@ php ai-suggest/tests/suggestion_repository_test.php
 php ai-suggest/tests/recommended_steps_test.php
 php ai-suggest/tests/generated_plan_parser_test.php
 php ai-suggest/tests/step_generation_prompt_test.php
+php ai-suggest/tests/plan_creation_test.php
 ```
 
 ### Gemini（AI）を使う準備

@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../database/repositories/planner.php';
 
+// 締切は DB に UNIX タイムスタンプで入っているので、日本時間に直して使う
+const SUGGESTION_TIMEZONE = 'Asia/Tokyo';
+
 // 本人の未完了タスクに対する最新の計画を取得する。
 function find_all_suggestions(int $user_id): array
 {
@@ -27,6 +30,6 @@ function format_suggestion_deadline(?int $deadline, string $format): string
     }
 
     return (new DateTimeImmutable('@' . $deadline))
-        ->setTimezone(new DateTimeZone('Asia/Tokyo'))
+        ->setTimezone(new DateTimeZone(SUGGESTION_TIMEZONE))
         ->format($format);
 }

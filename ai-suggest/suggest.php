@@ -1,25 +1,29 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../common/user.php';
 require_once __DIR__ . '/lib/html.php';
 require_once __DIR__ . '/lib/free_time.php';
 require_once __DIR__ . '/lib/suggestion_repository.php';
 // 「完了していない最初のステップ」を選ぶ処理は、ホーム向けと同じものを使う
 require_once __DIR__ . '/lib/recommended_steps.php';
 require_once __DIR__ . '/../learning/lib/session.php';
+require_once __DIR__ . '/lib/csrf.php';
 
 const HTTP_STATUS_NOT_FOUND = 404;
 
 // URLの値はそのまま信用せず、整数かどうか確かめてから使う
 $task_id = filter_var($_GET['task_id'] ?? null, FILTER_VALIDATE_INT);
-require_once __DIR__ . '/../common/user.php';
+// create_plan.php で作り直しに失敗して戻ってきたときだけ、お知らせを出す
+$has_plan_error = isset($_GET['plan_error']);
 
 try {
     $user_id = getCurrentUserId();
     $suggestion = $task_id === false || $task_id <= 0
         ? null
         : find_suggestion_by_task_id($user_id, $task_id);
-} catch (RuntimeException $exception) {
+    $csrf_token = get_ai_suggest_csrf_token();
+} catch (RuntimeException | PDOException $exception) {
     http_response_code(500);
     exit('行動提案を取得できませんでした。');
 }
@@ -89,6 +93,9 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
         <a class="button" href="<?= escape_html($back_url) ?>">タスク選択へ戻る</a>
       </section>
     <?php else: ?>
+      <?php if ($has_plan_error): ?>
+        <p class="notice notice-error">計画を作り直せませんでした。時間をおいてもう一度お試しください。</p>
+      <?php endif; ?>
       <section>
         <h2 class="task-title"><?= escape_html($suggestion['task_title']) ?></h2>
         <p class="deadline">締切 <?= escape_html(format_suggestion_deadline($suggestion['deadline'], 'Y年n月j日')) ?></p>
@@ -171,9 +178,20 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
       <section class="card">
         <p class="card-sub"><?= escape_html($suggestion['direction']) ?></p>
       </section>
+
+      <!-- 作り直すと新しい計画として保存され、古い計画（と進み具合）は表示されなくなる -->
+      <form class="plan-form" method="post" action="create_plan.php"
+            data-confirm="計画を作り直しますか？今の進み具合は新しい計画に引き継がれません。">
+        <input type="hidden" name="csrf_token" value="<?= escape_html($csrf_token) ?>">
+        <input type="hidden" name="task_id" value="<?= (int) $suggestion['task_id'] ?>">
+        <input type="hidden" name="time" value="<?= $free_time_minutes ?>">
+        <input type="hidden" name="return_to" value="suggest">
+        <button class="button button-secondary" type="submit">AIで計画を作り直す</button>
+      </form>
     <?php endif; ?>
     </main>
   </div>
+  <script src="assets/plan_form.js"></script>
 <?php
 require_once __DIR__ . '/../common/ui.php';
 $resumeUrl = $suggestion !== null
