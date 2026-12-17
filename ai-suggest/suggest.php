@@ -22,6 +22,18 @@ try {
     $suggestion = $task_id === false || $task_id <= 0
         ? null
         : find_suggestion_by_task_id($user_id, $task_id);
+    $task_without_plan = null;
+
+    if ($suggestion === null && $task_id !== false && $task_id > 0) {
+        $task = plannerGetTask(getCommonPdo(), $user_id, $task_id);
+
+        if ($task !== null
+            && in_array($task['status'], ['pending', 'in_progress'], true)
+        ) {
+            $task_without_plan = $task;
+        }
+    }
+
     $csrf_token = get_ai_suggest_csrf_token();
 } catch (RuntimeException | PDOException $exception) {
     http_response_code(500);
@@ -32,7 +44,9 @@ $free_time_minutes = normalize_free_time_minutes(
 );
 
 if ($suggestion === null) {
-    http_response_code(HTTP_STATUS_NOT_FOUND);
+    if ($task_without_plan === null) {
+        http_response_code(HTTP_STATUS_NOT_FOUND);
+    }
     $doable_step_orders = [];
 } else {
     $next_step = find_next_step($suggestion['steps']);
@@ -86,7 +100,39 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
       <h1 class="app-title">AI行動提案</h1>
     </header>
     <main class="app-main">
-    <?php if ($suggestion === null): ?>
+    <?php if ($task_without_plan !== null): ?>
+      <?php if ($has_plan_error): ?>
+        <p class="notice notice-error">計画を作れませんでした。時間をおいてもう一度お試しください。</p>
+      <?php endif; ?>
+
+      <section>
+        <h2 class="task-title"><?= escape_html($task_without_plan['title']) ?></h2>
+        <p class="deadline">締切 <?= escape_html(format_suggestion_deadline(
+            $task_without_plan['deadline'] === null
+                ? null
+                : (int) $task_without_plan['deadline'],
+            'Y年n月j日'
+        )) ?></p>
+      </section>
+
+      <section class="card task-without-plan">
+        <p class="card-title">まだ行動計画が作成されていません</p>
+        <p class="card-sub">AIがタスクの内容や締切をもとに、取り組む手順を提案します。</p>
+
+        <form class="plan-form" method="post" action="create_plan.php">
+          <input type="hidden" name="csrf_token" value="<?= escape_html($csrf_token) ?>">
+          <input type="hidden" name="task_id" value="<?= (int) $task_without_plan['id'] ?>">
+          <input type="hidden" name="time" value="<?= $free_time_minutes ?>">
+          <input type="hidden" name="return_to" value="suggest">
+          <button class="button" type="submit">AIで計画を作る</button>
+        </form>
+      </section>
+
+      <a class="button" href="../project/pages/info.php?task_id=<?= (int) $task_without_plan['id'] ?>">
+        AIが収集した情報を見る
+      </a>
+
+    <?php elseif ($suggestion === null): ?>
       <section class="card">
         <p class="card-title">タスクが見つかりません</p>
         <p class="card-sub">削除されたか、URLが間違っている可能性があります。</p>
@@ -194,9 +240,9 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
   <script src="assets/plan_form.js"></script>
 <?php
 require_once __DIR__ . '/../common/ui.php';
-$resumeUrl = $suggestion !== null
+$resumeUrl = $suggestion !== null || $task_without_plan !== null
     ? 'ai-suggest/suggest.php?' . http_build_query([
-        'task_id' => $suggestion['task_id'],
+        'task_id' => $task_id,
         'time' => $free_time_minutes,
     ])
     : null;
