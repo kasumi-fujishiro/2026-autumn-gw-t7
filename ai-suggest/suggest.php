@@ -9,6 +9,8 @@ require_once __DIR__ . '/lib/suggestion_repository.php';
 require_once __DIR__ . '/lib/recommended_steps.php';
 require_once __DIR__ . '/../learning/lib/session.php';
 require_once __DIR__ . '/lib/csrf.php';
+require_once __DIR__ . '/lib/plan_creation.php';
+require_once __DIR__ . '/lib/plan_form.php';
 
 const HTTP_STATUS_NOT_FOUND = 404;
 
@@ -22,17 +24,10 @@ try {
     $suggestion = $task_id === false || $task_id <= 0
         ? null
         : find_suggestion_by_task_id($user_id, $task_id);
-    $task_without_plan = null;
-
-    if ($suggestion === null && $task_id !== false && $task_id > 0) {
-        $task = plannerGetTask(getCommonPdo(), $user_id, $task_id);
-
-        if ($task !== null
-            && in_array($task['status'], ['pending', 'in_progress'], true)
-        ) {
-            $task_without_plan = $task;
-        }
-    }
+    // 計画がまだないときは、ToDo から開いてもその場で作れるよう、作成ボタン用にタスクを取る
+    $task_without_plan = $suggestion === null && $task_id !== false && $task_id > 0
+        ? find_task_without_plan(getCommonPdo(), $user_id, $task_id)
+        : null;
 
     $csrf_token = get_ai_suggest_csrf_token();
 } catch (RuntimeException | PDOException $exception) {
@@ -119,13 +114,7 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
         <p class="card-title">まだ行動計画が作成されていません</p>
         <p class="card-sub">AIがタスクの内容や締切をもとに、取り組む手順を提案します。</p>
 
-        <form class="plan-form" method="post" action="create_plan.php">
-          <input type="hidden" name="csrf_token" value="<?= escape_html($csrf_token) ?>">
-          <input type="hidden" name="task_id" value="<?= (int) $task_without_plan['id'] ?>">
-          <input type="hidden" name="time" value="<?= $free_time_minutes ?>">
-          <input type="hidden" name="return_to" value="suggest">
-          <button class="button" type="submit">AIで計画を作る</button>
-        </form>
+        <?= render_plan_form($csrf_token, (int) $task_without_plan['id'], $free_time_minutes, 'suggest', 'AIで計画を作る') ?>
       </section>
 
       <a class="button" href="../project/pages/info.php?task_id=<?= (int) $task_without_plan['id'] ?>">
@@ -226,14 +215,15 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
       </section>
 
       <!-- 作り直すと新しい計画として保存され、古い計画（と進み具合）は表示されなくなる -->
-      <form class="plan-form" method="post" action="create_plan.php"
-            data-confirm="計画を作り直しますか？今の進み具合は新しい計画に引き継がれません。">
-        <input type="hidden" name="csrf_token" value="<?= escape_html($csrf_token) ?>">
-        <input type="hidden" name="task_id" value="<?= (int) $suggestion['task_id'] ?>">
-        <input type="hidden" name="time" value="<?= $free_time_minutes ?>">
-        <input type="hidden" name="return_to" value="suggest">
-        <button class="button button-secondary" type="submit">AIで計画を作り直す</button>
-      </form>
+      <?= render_plan_form(
+          $csrf_token,
+          (int) $suggestion['task_id'],
+          $free_time_minutes,
+          'suggest',
+          'AIで計画を作り直す',
+          PLAN_FORM_BUTTON_CLASS_SECONDARY,
+          '計画を作り直しますか？今の進み具合は新しい計画に引き継がれません。'
+      ) ?>
     <?php endif; ?>
     </main>
   </div>
