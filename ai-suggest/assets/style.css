@@ -253,3 +253,40 @@ body {
   background: var(--resume-soft);
   border-radius: 999px;
 }
+/* 計画づくりのボタン。<a> 用の .button を <button> でも同じ見た目にする */
+button.button {
+  width: 100%;
+  font-size: 14px;
+  font-family: inherit;
+  border: none;
+  cursor: pointer;
+}
+
+button.button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+/* 作り直しは今の計画を置き換える操作なので、他のボタンと区別できるよう枠線だけにする。
+   共通UI（common/ui.css の .firststep-ui .button）より後から確実に効くよう、クラスを重ねて指定する */
+.button.button-secondary,
+.firststep-ui .button.button-secondary {
+  margin-top: 24px;
+  color: var(--ui-primary, var(--primary));
+  background: transparent;
+  border: 1px solid var(--ui-primary, var(--primary));
+}
+
+.firststep-ui.evening-mode .button.button-secondary {
+  color: #a5b4fc;
+  background: transparent;
+  border-color: #a5b4fc;
+}
+
+.notice-error {
+  margin-bottom: 12px;
+}
+
+.task-without-plan .button {
+  margin-top: 8px;
+}
