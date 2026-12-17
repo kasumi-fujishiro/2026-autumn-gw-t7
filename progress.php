@@ -139,6 +139,12 @@ section {
     border-top: 1px solid #e7ebf0;
 }
 .item p { margin: 6px 0; }
+.notification-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-weight: 600;
+    text-decoration: underline;
+}
 .unread {
     border-left: 3px solid #42658b;
     padding-left: 12px;
@@ -200,6 +206,26 @@ button {
                     <?= date('Y/m/d H:i', (int)$notification['created_at']) ?>
                     ・<?= $notification['is_read'] ? '既読' : '未読' ?>
                 </div>
+
+                <?php
+                $targetUrl = $notification['target_url'] ?? null;
+
+                $validTarget = is_string($targetUrl)
+                    && notifyValidateTargetUrl($targetUrl)
+                    && preg_match(
+                        '~\A/(?:project/pages/info\.php\?task_id=|ai-suggest/suggest\.php\?task_id=|learning/index\.php\?step_id=)[1-9][0-9]*\z~',
+                        $targetUrl
+                    ) === 1;
+                ?>
+
+                <?php if ($validTarget): ?>
+                    <p>
+                        <a class="notification-link"
+                           href="<?= h($targetUrl) ?>">
+                            詳細を見る
+                        </a>
+                    </p>
+                <?php endif; ?>
 
                 <?php if (!$notification['is_read']): ?>
                     <form method="post">
