@@ -8,6 +8,7 @@ require_once __DIR__ . '/lib/suggestion_repository.php';
 require_once __DIR__ . '/lib/recommended_steps.php';
 require_once __DIR__ . '/lib/plan_creation.php';
 require_once __DIR__ . '/lib/csrf.php';
+require_once __DIR__ . '/lib/plan_form.php';
 
 // create_plan.php で失敗して戻ってきたときだけ、お知らせを出す
 $has_plan_error = isset($_GET['plan_error']);
@@ -83,13 +84,7 @@ try {
               <span class="badge"><?= escape_html($task['task_title']) ?></span>
               <span class="deadline">締切 <?= escape_html(format_suggestion_deadline($task['deadline'], 'n/j')) ?></span>
             </div>
-            <form class="plan-form" method="post" action="create_plan.php">
-              <input type="hidden" name="csrf_token" value="<?= escape_html($csrf_token) ?>">
-              <input type="hidden" name="task_id" value="<?= (int) $task['task_id'] ?>">
-              <input type="hidden" name="time" value="<?= $free_time_minutes ?>">
-              <input type="hidden" name="return_to" value="index">
-              <button class="button" type="submit">AIで計画を作る</button>
-            </form>
+            <?= render_plan_form($csrf_token, (int) $task['task_id'], $free_time_minutes, 'index', 'AIで計画を作る') ?>
           </section>
         <?php endforeach; ?>
       <?php endif; ?>
