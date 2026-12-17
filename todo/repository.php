@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../database/connection.php';
+require_once __DIR__ . '/../database/repositories/progress.php';
 
 // 削除されていない自分のタスクを登録順に取得する
 function todoGetTasks(int $userId): array
@@ -211,4 +212,97 @@ function todoDeleteTask(int $userId, int $taskId): bool
     $stmt->execute();
 
     return $stmt->rowCount() === 1;
+}
+
+
+// タスクの完了状態と進捗履歴を一括更新する。
+function todoSetTaskCompleted(
+    int $userId,
+    int $taskId,
+    bool $completed
+): bool {
+    $pdo = getCommonPdo();
+    $now = time();
+
+    if ($pdo->inTransaction()) {
+        throw new RuntimeException(
+            '既存のトランザクション内では更新できません。'
+        );
+    }
+
+    $pdo->beginTransaction();
+
+    try {
+        $task = todoGetTask($userId, $taskId);
+
+        if ($task === null) {
+            $pdo->rollBack();
+            return false;
+        }
+
+        $currentStatus = $task['status'];
+
+        // 同じ操作の繰り返しでは履歴を追加しない。
+        if (
+            ($completed && $currentStatus === 'completed')
+            || (!$completed && $currentStatus !== 'completed')
+        ) {
+            $pdo->commit();
+            return true;
+        }
+
+        $status = $completed ? 'completed' : 'pending';
+
+        $stmt = $pdo->prepare(
+            'UPDATE tasks
+             SET status = :status,
+                 updated_at = :updated_at
+             WHERE id = :id
+               AND user_id = :user_id
+               AND deleted_at IS NULL
+               AND status = :current_status'
+        );
+
+        $stmt->execute([
+            ':status' => $status,
+            ':updated_at' => $now,
+            ':id' => $taskId,
+            ':user_id' => $userId,
+            ':current_status' => $currentStatus,
+        ]);
+
+        if ($stmt->rowCount() !== 1) {
+            $pdo->rollBack();
+            return false;
+        }
+
+        $historyId = progressRecord(
+            $pdo,
+            $userId,
+            $taskId,
+            null,
+            $task['title'],
+            $status,
+            'todo',
+            $completed
+                ? 'タスクを完了しました。'
+                : 'タスクを未完了に戻しました。',
+            $now
+        );
+
+        if ($historyId === null) {
+            $pdo->rollBack();
+            return false;
+        }
+
+        $pdo->commit();
+        return true;
+
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+
+        throw $exception;
+    }
 }

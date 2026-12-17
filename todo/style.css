@@ -381,3 +381,83 @@ body {
 .todo-description:empty {
     display: none;
 }
+
+
+/* タスクの完了状態 */
+.todo-status-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.todo-status-button {
+    padding: 7px 10px;
+    border: 1px solid #b7d9c3;
+    border-radius: 8px;
+    background: #edf8f0;
+    color: #24643d;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.todo-status-button:hover {
+    background: #dcefe2;
+}
+
+.todo-status-button:focus-visible {
+    outline: 2px solid #24643d;
+    outline-offset: 2px;
+}
+
+.todo-task-completed h3 {
+    text-decoration: line-through;
+    opacity: 0.75;
+}
+
+.todo-completed-label {
+    color: #24643d;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.todo-task-completed .todo-status-button {
+    background: transparent;
+    color: inherit;
+    border-color: #b7b7b7;
+}
+
+.todo-task-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: stretch;
+}
+
+.todo-task-actions > * {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.todo-task-actions > .todo-edit,
+.todo-status-button,
+.todo-action-menu > summary {
+    width: 100%;
+    min-height: 42px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    text-align: center;
+}
+
+.todo-status-form {
+    display: flex;
+    width: 100%;
+}
+
+.todo-status-button {
+    flex: 1;
+}
