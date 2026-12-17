@@ -1,6 +1,15 @@
 <?php
 // home.php : ① ホーム画面・ダッシュボード担当（乗車スタイルフィルタ追加版）
-session_start();
+require_once __DIR__ . '/common/user.php';
+require_once __DIR__ . '/ai-suggest/lib/recommended_steps.php';
+require_once __DIR__ . '/learning/lib/session.php';
+
+try {
+    $userId = getCurrentUserId();
+} catch (RuntimeException $exception) {
+    http_response_code(500);
+    exit('ユーザー情報の取得に失敗しました。');
+}
 
 if (!isset($_SESSION['skipped_ids'])) {
     $_SESSION['skipped_ids'] = [];
@@ -27,7 +36,8 @@ if (isset($_GET['reset'])) {
 }
 
 // 空き時間の取得（デフォルト15分）
-$selectedTime = 15;
+$selectedTime = (int)($_SESSION['firststep_ui_time'] ?? 15);
+$selectedTime = max(1, min(180, $selectedTime));
 $calcNotice = '';
 
 if (isset($_GET['arrival']) && preg_match('/^\d{2}:\d{2}$/', $_GET['arrival'])) {
@@ -51,103 +61,97 @@ if (isset($_GET['arrival']) && preg_match('/^\d{2}:\d{2}$/', $_GET['arrival'])) 
 }
 
 // 行き・帰りモード
-$commuteMode = (isset($_GET['mode']) && $_GET['mode'] === 'evening') ? 'evening' : 'morning';
+$requestedMode = $_GET['mode'] ?? $_SESSION['firststep_ui_mode'] ?? 'morning';
+$commuteMode = $requestedMode === 'evening' ? 'evening' : 'morning';
 
 // 乗車スタイル（all: すべて / read: 読むだけ・立ち乗り / active: 操作・クイズ・座れた時）
 $allowedStyles = ['all', 'read', 'active'];
-$selectedStyle = (isset($_GET['style']) && in_array($_GET['style'], $allowedStyles, true))
-    ? $_GET['style']
+$requestedStyle = $_GET['style'] ?? $_SESSION['firststep_ui_style'] ?? 'all';
+$selectedStyle = in_array($requestedStyle, $allowedStyles, true)
+    ? $requestedStyle
     : 'all';
+
+$_SESSION['firststep_ui_time'] = $selectedTime;
+$_SESSION['firststep_ui_mode'] = $commuteMode;
+$_SESSION['firststep_ui_style'] = $selectedStyle;
 
 $styleOptions = [
     'all'    => 'すべて',
-    'read'   => '👀 読むだけ（立ち乗り）',
-    'active' => '✍️ 操作・クイズ（座れた時）',
+    'read'   => '👀 読むだけ',
+    'active' => '✍️ 操作・クイズ',
 ];
 
 $defaultArrival = (new DateTime('+20 minutes', new DateTimeZone('Asia/Tokyo')))->format('H:i');
 $timePresets = [5, 15, 30, 45];
 
-// モックデータ（style属性を追加: 'read' または 'active'）
-$allTasks = [
-    [
-        'id' => 100,
-        'duration' => 7,
-        'mode' => 'both',
-        'style' => 'active',
-        'statusLabel' => '再開・残り7分',
-        'isResume' => true,
-        'parentTodo' => 'AWSセキュリティ設計',
-        'firstStep' => '要点確認ミニテストの3問目（最終問題）を解く',
-        'aiPrep' => '前回2問目まで完了済み。あと1問で単元クリアです。'
-    ],
-    [
-        'id' => 101,
-        'duration' => 5,
-        'mode' => 'both',
-        'style' => 'read',
-        'statusLabel' => '5分・読むだけ',
-        'isResume' => false,
-        'parentTodo' => 'クライアント提案資料',
-        'firstStep' => '競合3社の最新プレスリリース3行要約を読む',
-        'aiPrep' => '今朝7:00にWebから最新動向を自動収集しました。'
-    ],
-    [
-        'id' => 102,
-        'duration' => 15,
-        'mode' => 'morning',
-        'style' => 'active',
-        'statusLabel' => '15分・3択クイズ',
-        'isResume' => false,
-        'parentTodo' => 'AWS資格勉強',
-        'firstStep' => '苦手分野（VPCピアリング）の3問ミニテスト',
-        'aiPrep' => '正答率データから通勤中に解ける3問を作成済み。'
-    ],
-    [
-        'id' => 103,
-        'duration' => 15,
-        'mode' => 'evening',
-        'style' => 'active',
-        'statusLabel' => '15分・選ぶだけ',
-        'isResume' => false,
-        'parentTodo' => '週末の箱根旅行',
-        'firstStep' => '条件に合う温泉宿3選の比較を見て1つ選ぶ',
-        'aiPrep' => '駅近・露天風呂・予算2万円台で3宿を抽出済み。'
-    ],
-    [
-        'id' => 104,
-        'duration' => 30,
-        'mode' => 'morning',
-        'style' => 'read',
-        'statusLabel' => '30分・構成確認',
-        'isResume' => false,
-        'parentTodo' => '新規事業企画書',
-        'firstStep' => 'AI作成のスライド5枚分の構成案を確認する',
-        'aiPrep' => '類似事例をもとに骨子ドラフトを用意しました。'
-    ],
-    [
-        'id' => 105,
-        'duration' => 45,
-        'mode' => 'both',
-        'style' => 'read',
-        'statusLabel' => '45分・表現チェック',
-        'isResume' => false,
-        'parentTodo' => '英語プレゼン原稿',
-        'firstStep' => 'AI添削済みの英語スクリプトを通しで黙読する',
-        'aiPrep' => 'ビジネス表現への変換と代替フレーズを準備済み。'
-    ]
+// 共通DBから、現在のユーザーに合うおすすめ行動を取得する。
+// ホームの既存UIを維持するため、取得結果をカード形式に変換する。
+try {
+    $recommendedSteps = find_recommended_steps(
+        $userId,
+        min($selectedTime, RECOMMENDATION_MAX_FREE_TIME_MINUTES),
+        $selectedStyle
+    );
+} catch (RuntimeException $exception) {
+    http_response_code(500);
+    exit('おすすめ行動の取得に失敗しました。');
+}
+
+$typeLabels = [
+    'read' => '読むだけ',
+    'quiz' => 'クイズ',
+    'write' => '書く',
+    'choose' => '選ぶ',
 ];
 
-// 時間・行き帰り・乗車スタイルの3条件でフィルタリング
-$filteredTasks = array_filter($allTasks, function ($task) use ($selectedTime, $commuteMode, $selectedStyle) {
-    if (in_array($task['id'], $_SESSION['skipped_ids'], true)) {
-        return false;
+$filteredTasks = [];
+
+foreach ($recommendedSteps as $step) {
+    if (in_array($step['step_id'], $_SESSION['skipped_ids'], true)) {
+        continue;
     }
-    $timeMatch  = $task['duration'] <= $selectedTime;
-    $modeMatch  = ($task['mode'] === 'both' || $task['mode'] === $commuteMode);
-    $styleMatch = ($selectedStyle === 'all' || $task['style'] === $selectedStyle);
-    return $timeMatch && $modeMatch && $styleMatch;
-});
+
+    $isResume = $step['status'] === STEP_STATUS_IN_PROGRESS;
+    $minutes = $step['minutes'];
+    $typeLabel = $typeLabels[$step['type']] ?? '学習';
+
+    $startUrl = 'ai-suggest/suggest.php?' . http_build_query([
+        'task_id' => $step['task_id'],
+        'time' => min($selectedTime, 120),
+    ]);
+
+    if ($step['type'] === 'read') {
+        $startUrl = 'project/pages/info.php?' . http_build_query([
+            'task_id' => $step['task_id'],
+            'from' => 'home',
+        ]);
+    } elseif ($step['type'] === 'quiz') {
+        $quiz = findLearningQuiz(
+            getCommonPdo(), $userId, $step['step_id']
+        );
+
+        if ($quiz !== null) {
+            $startUrl = 'learning/index.php?' . http_build_query([
+                'step_id' => $step['step_id'],
+                'time' => $step['minutes'],
+            ]);
+        }
+    }
+
+    $filteredTasks[] = [
+        'startUrl' => $startUrl,
+        'id' => $step['step_id'],
+        'taskId' => $step['task_id'],
+        'duration' => $minutes,
+        'statusLabel' => $isResume
+            ? "再開・残り{$minutes}分"
+            : "{$minutes}分・{$typeLabel}",
+        'isResume' => $isResume,
+        'parentTodo' => $step['task_title'],
+        'firstStep' => $step['step_title'],
+        'aiPrep' => $step['reason'] ?? '',
+    ];
+}
 
 function h($str) {
     return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
@@ -157,7 +161,7 @@ function h($str) {
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FirstStep AI - ホーム</title>
   <style>
     :root {
@@ -525,15 +529,18 @@ function h($str) {
       opacity: 1;
     }
   </style>
+  <link rel="stylesheet" href="./common/ui.css">
 </head>
-<body class="<?= $commuteMode === 'evening' ? 'evening-mode' : '' ?>">
+<body class="firststep-ui firststep-home <?= $commuteMode === 'evening' ? 'evening-mode' : '' ?>">
 
 <div class="app-container">
   <!-- ヘッダー -->
   <header>
     <div class="header-left">
-      <a href="front.php" class="back-btn" title="タイトルへ戻る">←</a>
-      <span class="header-title">FirstStep AI</span>
+
+      <a href="front.php" class="header-title"
+         style="color: inherit; text-decoration: none;"
+         aria-label="タイトル画面へ戻る">FirstStep AI</a>
     </div>
 
     <div class="mode-toggle">
@@ -618,7 +625,7 @@ function h($str) {
               <div class="task-ai-note"><?= h($task['aiPrep']) ?></div>
 
               <button type="button" class="start-btn"
-                      onclick="showToast('⑤ 実行・学習画面（ID:<?= (int)$task['id'] ?>）へ遷移します')">
+                      onclick="location.href='<?= h($task['startUrl']) ?>'">
                 <?= $task['isResume'] ? '続きから再開する' : '始める' ?>
               </button>
             </div>
@@ -628,30 +635,48 @@ function h($str) {
     </section>
   </main>
 
-  <!-- ボトムナビ -->
-  <nav class="bottom-nav">
-    <a href="home.php" class="nav-item active">
-      <span class="nav-icon">🏠</span>
-      <span>ホーム</span>
-    </a>
-    <button type="button" class="nav-item" onclick="location.href='todo/'">
-      <span class="nav-icon">📝</span>
-      <span>ToDo追加</span>
-    </button>
-    <button type="button" class="nav-item" onclick="showToast('③・④ AI調査・提案ログへ遷移します')">
-      <span class="nav-icon">🤖</span>
-      <span>AI準備済</span>
-    </button>
-    <button type="button" class="nav-item" onclick="showToast('⑥ 進捗・通知設定へ遷移します')">
-      <span class="nav-icon">📊</span>
-      <span>進捗・通知</span>
-    </button>
-  </nav>
+
 
   <div id="toast" class="toast"></div>
 </div>
 
 <script>
+  (() => {
+    const drawer = document.getElementById('arrivalDrawer');
+    const input = drawer.querySelector('[name="arrival"]');
+    const key = 'firststep.arrival.draft';
+    let submitting = false;
+
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(key));
+
+      if (draft && !drawer.classList.contains('open')) {
+        drawer.classList.toggle('open', draft.open === true);
+        if (typeof draft.value === 'string') {
+          input.value = draft.value;
+        }
+      }
+    } catch (_) {}
+
+    window.addEventListener('pagehide', () => {
+      if (submitting) return;
+
+      try {
+        sessionStorage.setItem(key, JSON.stringify({
+          open: drawer.classList.contains('open'),
+          value: input.value
+        }));
+      } catch (_) {}
+    });
+
+    drawer.addEventListener('submit', () => {
+      submitting = true;
+      try {
+        sessionStorage.removeItem(key);
+      } catch (_) {}
+    });
+  })();
+
   function toggleArrivalDrawer() {
     document.getElementById('arrivalDrawer').classList.toggle('open');
   }
@@ -664,5 +689,9 @@ function h($str) {
   }
 </script>
 
+<?php
+require_once __DIR__ . '/./common/ui.php';
+renderFirstStepNavigation('home', './', $selectedTime);
+?>
 </body>
 </html>

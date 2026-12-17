@@ -7,11 +7,14 @@ require_once __DIR__ . '/lib/suggestion_repository.php';
 require_once __DIR__ . '/lib/recommended_steps.php';
 
 // ①のホームから time を受け取ったら、詳細画面へそのまま引き継ぐ
-$free_time_minutes = normalize_free_time_minutes($_GET['time'] ?? null);
+
 require_once __DIR__ . '/../common/user.php';
 
 try {
     $user_id = getCurrentUserId();
+    $free_time_minutes = normalize_free_time_minutes(
+        $_GET['time'] ?? $_SESSION['firststep_ui_time'] ?? null
+    );
     $suggestions = find_all_suggestions($user_id);
 } catch (RuntimeException $exception) {
     http_response_code(500);
@@ -22,13 +25,15 @@ try {
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FirstStep AI - AI行動提案</title>
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="../common/ui.css">
 </head>
-<body>
+<body class="firststep-ui firststep-content <?= ($_SESSION['firststep_ui_mode'] ?? 'morning') === 'evening' ? 'evening-mode' : '' ?>">
   <div class="app">
     <header class="app-header">
+
       <h1 class="app-title">AI行動提案</h1>
     </header>
     <main class="app-main">
@@ -64,5 +69,9 @@ try {
       <?php endforeach; ?>
     </main>
   </div>
+<?php
+require_once __DIR__ . '/../common/ui.php';
+renderFirstStepNavigation('ai', '../', $free_time_minutes);
+?>
 </body>
 </html>

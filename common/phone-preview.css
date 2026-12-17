@@ -1,0 +1,147 @@
+/* PC専用のスマートフォン風プレビュー */
+@media (min-width: 768px) and (min-height: 620px) {
+    body.firststep-ui {
+        --phone-width: 414px;
+        --phone-inset: 24px;
+
+        display: block;
+        box-sizing: border-box;
+        width: var(--phone-width);
+        height: calc(100dvh - 48px);
+        max-height: 880px;
+        min-height: 0;
+        margin: 24px auto;
+        padding: 0;
+        border: 7px solid #18181b;
+        border-radius: 38px;
+        background: var(--ui-bg, #f8fafc);
+        box-shadow: 0 18px 50px rgba(15, 23, 42, .22);
+        overflow: hidden;
+        position: relative;
+        transform: translateZ(0);
+    }
+
+    body.firststep-ui::before {
+        content: "";
+        position: absolute;
+        z-index: 100;
+        top: 9px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 88px;
+        height: 23px;
+        background: #18181b;
+        border-radius: 999px;
+        pointer-events: none;
+    }
+
+    body.firststep-ui::after {
+        content: "";
+        position: absolute;
+        z-index: 100;
+        bottom: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 108px;
+        height: 4px;
+        background: #94a3b8;
+        border-radius: 999px;
+        pointer-events: none;
+    }
+
+    body.firststep-ui > .app-container,
+    body.firststep-ui > .app,
+    body.firststep-ui > .todo-page,
+    body.firststep-ui > .wrap,
+    body.firststep-ui > .firststep-progress {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: none;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding-top: 40px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+        box-shadow: none;
+    }
+
+    body.firststep-ui > .app-container::-webkit-scrollbar,
+    body.firststep-ui > .app::-webkit-scrollbar,
+    body.firststep-ui > .todo-page::-webkit-scrollbar,
+    body.firststep-ui > .wrap::-webkit-scrollbar,
+    body.firststep-ui > .firststep-progress::-webkit-scrollbar {
+        display: none;
+    }
+
+    body.firststep-ui .firststep-nav {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        transform: none;
+        width: 100%;
+        max-width: none;
+        padding-bottom: 20px;
+    }
+
+    body.firststep-front {
+        background: #ffffff;
+    }
+
+    body.firststep-front > .app-container {
+        padding: 40px 28px 24px;
+    }
+}
+
+/* 端末の中央配置と画面内への収まりを保証 */
+@media (min-width: 768px) and (min-height: 620px) {
+    html {
+        height: 100%;
+        overflow: hidden;
+    }
+
+    body.firststep-ui {
+        position: fixed !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 414px !important;
+        height: min(880px, calc(100dvh - 48px)) !important;
+        min-height: 0 !important;
+        max-height: calc(100dvh - 48px) !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border-radius: 38px !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+    }
+
+    body.firststep-ui > .app-container,
+    body.firststep-ui > .app,
+    body.firststep-ui > .todo-page,
+    body.firststep-ui > .wrap,
+    body.firststep-ui > .firststep-progress {
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: 100% !important;
+        overflow-y: auto !important;
+        border-radius: 30px;
+    }
+
+    body.firststep-ui .firststep-nav {
+        position: absolute !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        transform: none !important;
+        width: 100% !important;
+        max-width: none !important;
+    }
+}
+
+/* PCプレビューの外側の背景色を統一 */
+@media (min-width: 768px) and (min-height: 620px) {
+    html {
+        background: #cbd5e1 !important;
+    }
+}

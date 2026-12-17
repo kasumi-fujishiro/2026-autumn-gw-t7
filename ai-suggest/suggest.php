@@ -6,6 +6,7 @@ require_once __DIR__ . '/lib/free_time.php';
 require_once __DIR__ . '/lib/suggestion_repository.php';
 // 「完了していない最初のステップ」を選ぶ処理は、ホーム向けと同じものを使う
 require_once __DIR__ . '/lib/recommended_steps.php';
+require_once __DIR__ . '/../learning/lib/session.php';
 
 const HTTP_STATUS_NOT_FOUND = 404;
 
@@ -22,7 +23,9 @@ try {
     http_response_code(500);
     exit('行動提案を取得できませんでした。');
 }
-$free_time_minutes = normalize_free_time_minutes($_GET['time'] ?? null);
+$free_time_minutes = normalize_free_time_minutes(
+    $_GET['time'] ?? $_SESSION['firststep_ui_time'] ?? null
+);
 
 if ($suggestion === null) {
     http_response_code(HTTP_STATUS_NOT_FOUND);
@@ -33,17 +36,46 @@ if ($suggestion === null) {
     $doable_step_orders = array_column($doable_steps, 'order');
 }
 
+$quizUrls = [];
+
+if ($suggestion !== null) {
+    try {
+        $pdo = getCommonPdo();
+
+        foreach ($suggestion['steps'] as $step) {
+            if (
+                $step['type'] !== 'quiz'
+                || $step['status'] === STEP_STATUS_COMPLETED
+                || !in_array($step['order'], $doable_step_orders, true)
+            ) {
+                continue;
+            }
+
+            if (findLearningQuiz($pdo, $user_id, $step['step_id']) !== null) {
+                $quizUrls[$step['step_id']] =
+                    '../learning/index.php?' . http_build_query([
+                        'step_id' => $step['step_id'],
+                        'time' => minutes_left_for_step($step),
+                    ]);
+            }
+        }
+    } catch (RuntimeException $exception) {
+        error_log('Learning content lookup failed.');
+    }
+}
+
 $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
 ?>
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FirstStep AI - 提案の詳細</title>
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="../common/ui.css">
 </head>
-<body>
+<body class="firststep-ui firststep-content <?= ($_SESSION['firststep_ui_mode'] ?? 'morning') === 'evening' ? 'evening-mode' : '' ?>">
   <div class="app">
     <header class="app-header">
       <a class="back-link" href="<?= escape_html($back_url) ?>" aria-label="タスク選択へ戻る">←</a>
@@ -114,7 +146,14 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
             <?php else: ?>
               <span class="step-order"><?= $step['order'] ?></span>
             <?php endif; ?>
-            <span class="step-title"><?= escape_html($step['title']) ?></span>
+            <span class="step-title">
+              <?= escape_html($step['title']) ?>
+              <?php if (isset($quizUrls[$step['step_id']])): ?>
+                <a href="<?= escape_html($quizUrls[$step['step_id']]) ?>">
+                  クイズを開く
+                </a>
+              <?php endif; ?>
+            </span>
             <?php if ($step['status'] === STEP_STATUS_IN_PROGRESS): ?>
               <span class="step-minutes step-in-progress">途中・残り<?= minutes_left_for_step($step) ?>分</span>
             <?php else: ?>
@@ -124,6 +163,10 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
         <?php endforeach; ?>
       </ol>
 
+      <a class="button" href="../project/pages/info.php?task_id=<?= (int)$suggestion['task_id'] ?>">
+        AIが収集した情報を見る
+      </a>
+
       <p class="section-label">今後の方針</p>
       <section class="card">
         <p class="card-sub"><?= escape_html($suggestion['direction']) ?></p>
@@ -131,5 +174,21 @@ $back_url = 'index.php?' . http_build_query(['time' => $free_time_minutes]);
     <?php endif; ?>
     </main>
   </div>
+<?php
+require_once __DIR__ . '/../common/ui.php';
+$resumeUrl = $suggestion !== null
+    ? 'ai-suggest/suggest.php?' . http_build_query([
+        'task_id' => $suggestion['task_id'],
+        'time' => $free_time_minutes,
+    ])
+    : null;
+
+renderFirstStepNavigation(
+    'ai',
+    '../',
+    $free_time_minutes,
+    $resumeUrl
+);
+?>
 </body>
 </html>

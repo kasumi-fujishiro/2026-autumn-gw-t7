@@ -149,7 +149,7 @@ todoTestCheck(
     )
     && str_contains(
         $response['body'],
-        '2026-12-20'
+        todoTestFutureDate()
     )
 );
 

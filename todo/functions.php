@@ -120,6 +120,11 @@ try {
         );
     }
 
+    $today = new DateTimeImmutable(
+        'today',
+        new DateTimeZone('Asia/Tokyo')
+    );
+
     $errors = [];
     $title = '';
     $description = '';
@@ -226,10 +231,6 @@ try {
             $errors[] = '締切を正しく入力してください。';
         }
 
-        if (!empty($errors)) {
-            http_response_code(422);
-        }
-
         $taskId = todoInput('task_id');
         $id = null;
 
@@ -249,8 +250,33 @@ try {
             $editingTask = todoFormatTask($task);
         }
 
+        // 既存の期限切れタスクは締切を維持したまま編集できる。
+        $originalDeadline = todoFormatDeadline(
+            $editingTask['deadline'] ?? null
+        );
+
+        if (
+            $deadlineDate !== null
+            && $deadlineDate < $today
+            && $deadline !== $originalDeadline
+        ) {
+            $errors[] = '締切は今日以降の日付を指定してください。';
+        }
+
+        if (!empty($errors)) {
+            http_response_code(422);
+        }
+
         if (empty($errors)) {
+            // 締切が変更されていなければ既存の時刻も維持する。
             $timestamp = $deadlineDate?->getTimestamp();
+
+            if (
+                $editingTask !== null
+                && $deadline === $originalDeadline
+            ) {
+                $timestamp = $editingTask['deadline']?->getTimestamp();
+            }
 
             if ($id === null) {
                 todoCreateTask(

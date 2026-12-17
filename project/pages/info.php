@@ -1,30 +1,84 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../../common/user.php';
+require_once __DIR__ . '/../../database/repositories/collector.php';
 
 function h(?string $s): string
 {
     return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-$taskId = (int)($_GET['task_id'] ?? 0);
-$pdo = getPdo();
+function formatCollectedAt(int $timestamp): string
+{
+    return (new DateTimeImmutable('@' . $timestamp))
+        ->setTimezone(new DateTimeZone('Asia/Tokyo'))
+        ->format('Y-m-d H:i:s');
+}
 
-$stmt = $pdo->prepare('SELECT title FROM tasks WHERE id = ?');
-$stmt->execute([$taskId]);
-$task = $stmt->fetch();
+try {
+    $userId = getCurrentUserId();
+    $pdo = getPdo();
 
-$stmt = $pdo->prepare('SELECT * FROM task_info WHERE task_id = ? ORDER BY collected_at DESC LIMIT 1');
-$stmt->execute([$taskId]);
-$info = $stmt->fetch();
+    $taskId = filter_var(
+        $_GET['task_id'] ?? null,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1]]
+    );
 
-$keyPoints = $info ? (json_decode($info['key_points'], true) ?: []) : [];
-$sources   = $info ? (json_decode($info['sources'], true) ?: []) : [];
+    if ($taskId === false) {
+        http_response_code(400);
+        exit('task_idが不正です。');
+    }
+
+    $task = collectorGetTask($pdo, $userId, $taskId);
+
+    if ($task === null) {
+        http_response_code(404);
+    }
+
+    $info = $task === null
+        ? null
+        : collectorGetLatestInfo($pdo, $userId, $taskId);
+
+    if (!isset($_SESSION['collector_csrf_token'])) {
+        $_SESSION['collector_csrf_token'] = bin2hex(random_bytes(32));
+    }
+
+    $csrfToken = $_SESSION['collector_csrf_token'];
+
+    $keyPoints = $info
+        ? (json_decode($info['key_points'], true) ?: [])
+        : [];
+
+    $sources = $info
+        ? (json_decode($info['sources'], true) ?: [])
+        : [];
+
+    // 出典リンクには有効なHTTP・HTTPS URLのみを使用する。
+    $sources = array_filter($sources, static function ($source): bool {
+        $url = $source['url'] ?? null;
+
+        return is_string($url)
+            && filter_var($url, FILTER_VALIDATE_URL) !== false
+            && in_array(
+                strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''),
+                ['http', 'https'],
+                true
+            );
+    });
+
+} catch (Throwable $exception) {
+    http_response_code(500);
+    exit('情報の取得に失敗しました。');
+}
 ?>
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>収集した情報</title>
   <style>
     :root {
@@ -93,9 +147,20 @@ $sources   = $info ? (json_decode($info['sources'], true) ?: []) : [];
     #msg { text-align: center; font-size: 14px; color: var(--muted); margin-top: 12px; min-height: 1.5em; }
     #msg.error { color: #dc2626; }
   </style>
+  <link rel="stylesheet" href="../../common/ui.css">
 </head>
-<body>
+<body class="firststep-ui firststep-content <?= ($_SESSION['firststep_ui_mode'] ?? 'morning') === 'evening' ? 'evening-mode' : '' ?>">
 <div class="wrap">
+  <header class="app-header">
+    <a class="back-link"
+       href="<?= match ($_GET['from'] ?? '') {
+           'home' => '../../home.php',
+           'todo' => '../../todo/',
+           default => '../../ai-suggest/',
+       } ?>"
+       aria-label="一覧へ戻る">←</a>
+    <h1 class="app-title" style="margin: 0;">AI情報収集</h1>
+  </header>
 <?php if (!$task): ?>
   <div class="card empty">ToDoが見つかりません。</div>
 <?php else: ?>
@@ -133,7 +198,7 @@ $sources   = $info ? (json_decode($info['sources'], true) ?: []) : [];
     </div>
     <?php endif; ?>
 
-    <div class="meta">取得日時：<?= h($info['collected_at']) ?></div>
+    <div class="meta">取得日時：<?= h(formatCollectedAt((int)$info['collected_at'])) ?></div>
   <?php endif; ?>
 
   <button id="recollect" class="btn">
@@ -157,7 +222,10 @@ $sources   = $info ? (json_decode($info['sources'], true) ?: []) : [];
         const res = await fetch('../api/collect.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: 'task_id=<?= $taskId ?>'
+          body: new URLSearchParams({
+            task_id: '<?= (int)$taskId ?>',
+            csrf_token: '<?= h($csrfToken) ?>'
+          })
         });
         const data = await res.json();
         if (data.ok) {
@@ -177,5 +245,24 @@ $sources   = $info ? (json_decode($info['sources'], true) ?: []) : [];
   </script>
 <?php endif; ?>
 </div>
+<?php
+require_once __DIR__ . '/../../common/ui.php';
+$origin = match ($_GET['from'] ?? '') {
+    'home' => 'home',
+    'todo' => 'todo',
+    default => 'ai',
+};
+
+$resumeUrl = $task !== null
+    ? 'project/pages/info.php?' . http_build_query([
+        'task_id' => $taskId,
+        'from' => $origin,
+    ])
+    : null;
+
+renderFirstStepNavigation(
+    $origin, '../../', 15, $resumeUrl
+);
+?>
 </body>
 </html>
