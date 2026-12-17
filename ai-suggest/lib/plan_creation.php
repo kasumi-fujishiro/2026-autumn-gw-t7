@@ -35,6 +35,23 @@ function find_tasks_without_plan(PDO $pdo, int $user_id): array
 }
 
 /**
+ * 詳細画面で「AIで計画を作る」を出すためのタスクを1件返す。
+ * 一覧（find_tasks_without_plan）と同じく、本人の終わっていないタスクで、計画がまだないときだけ返す。
+ * 他人・削除済み・完了済み・計画ありのときは null（詳細画面は「タスクが見つかりません」になる）。
+ */
+function find_task_without_plan(PDO $pdo, int $user_id, int $task_id): ?array
+{
+    $task = plannerGetTask($pdo, $user_id, $task_id);
+    if ($task === null
+        || !in_array($task['status'], PLAN_TARGET_TASK_STATUSES, true)
+        || plannerGetLatestPlan($pdo, $user_id, $task_id) !== null
+    ) {
+        return null;
+    }
+    return $task;
+}
+
+/**
  * タスクの計画を Gemini で作り、新しい計画として保存する（作り直しでも古い計画は残る）。
  * 成功：['ok' => true, 'task_id' => …]
  * 失敗：['ok' => false, 'error' => 理由]（理由は画面には出さず、ログ用）
