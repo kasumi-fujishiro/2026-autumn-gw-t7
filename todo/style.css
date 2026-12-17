@@ -472,3 +472,20 @@ body {
     cursor: default;
     opacity: 0.7;
 }
+
+
+/* iOSの日付入力欄のはみ出し防止 */
+.todo-page input[type="date"] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.todo-page input[type="date"]::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
+}
