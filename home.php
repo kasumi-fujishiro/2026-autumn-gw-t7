@@ -126,16 +126,11 @@ foreach ($recommendedSteps as $step) {
             'from' => 'home',
         ]);
     } elseif ($step['type'] === 'quiz') {
-        $quiz = findLearningQuiz(
-            getCommonPdo(), $userId, $step['step_id']
-        );
-
-        if ($quiz !== null) {
-            $startUrl = 'learning/index.php?' . http_build_query([
-                'step_id' => $step['step_id'],
-                'time' => $step['minutes'],
-            ]);
-        }
+        // 教材が無い場合は、学習画面でAIが作る
+        $startUrl = 'learning/index.php?' . http_build_query([
+            'step_id' => $step['step_id'],
+            'time' => $step['minutes'],
+        ]);
     }
 
     $filteredTasks[] = [
