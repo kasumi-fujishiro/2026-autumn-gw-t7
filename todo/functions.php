@@ -107,7 +107,9 @@ function todoFormatTask(array $task): array
             ? null
             : (new DateTimeImmutable('@' . $task['deadline']))
                 ->setTimezone(new DateTimeZone('Asia/Tokyo')),
-        'priority' => $task['priority']
+        'priority' => $task['priority'],
+        'status' => $task['status'],
+        'has_plan' => (bool) ($task['has_plan'] ?? false)
     ];
 }
 
@@ -190,6 +192,30 @@ try {
         if ($id === null || !todoDeleteTask($userId, $id)) {
             http_response_code(404);
             exit('削除対象のタスクが見つかりません。');
+        }
+
+        header('Location: ./', true, 303);
+        exit;
+    }
+
+    // タスクの完了・未完了を切り替える。
+    if (
+        $isPost
+        && in_array(
+            todoInput('action'),
+            ['complete', 'reopen'],
+            true
+        )
+    ) {
+        $id = todoParseTaskId(todoInput('task_id'));
+        $completed = todoInput('action') === 'complete';
+
+        if (
+            $id === null
+            || !todoSetTaskCompleted($userId, $id, $completed)
+        ) {
+            http_response_code(404);
+            exit('対象のタスクが見つかりません。');
         }
 
         header('Location: ./', true, 303);

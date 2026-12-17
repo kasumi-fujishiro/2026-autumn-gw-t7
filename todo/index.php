@@ -109,7 +109,7 @@ require_once __DIR__ . '/functions.php';
 
                 <?php foreach ($tasks as $task): ?>
 
-                    <article class="todo-card todo-task">
+                    <article class="todo-card todo-task<?= $task['status'] === 'completed' ? ' todo-task-completed' : '' ?>">
 
                         <div class="todo-task-meta">
                             <span class="todo-badge priority-<?= todoEscape($task['priority']) ?>">
@@ -127,6 +127,10 @@ require_once __DIR__ . '/functions.php';
 
                         <h3><?= todoEscape($task['title']) ?></h3>
 
+                        <?php if ($task['status'] === 'completed'): ?>
+                            <p class="todo-completed-label">✓ 完了済み</p>
+                        <?php endif; ?>
+
                         <p class="todo-description">
                             <?= nl2br(todoEscape($task['description'])) ?>
                         </p>
@@ -136,10 +140,36 @@ require_once __DIR__ . '/functions.php';
                                href="../project/pages/info.php?task_id=<?= todoEscape($task['id']) ?>&amp;from=todo">
                                 AI情報収集
                             </a>
-                            <a class="todo-edit"
-                               href="../ai-suggest/suggest.php?task_id=<?= todoEscape($task['id']) ?>">
-                                行動提案
-                            </a>
+                            <?php if ($task['status'] === 'completed' && !$task['has_plan']): ?>
+                                <button type="button" class="todo-edit todo-plan-disabled" disabled>
+                                    計画なし
+                                </button>
+                            <?php else: ?>
+                                <a class="todo-edit"
+                                   href="../ai-suggest/suggest.php?task_id=<?= todoEscape($task['id']) ?>">
+                                    <?= $task['status'] === 'completed' ? '計画を確認' : '行動提案' ?>
+                                </a>
+                            <?php endif; ?>
+
+                            <form method="post" action="./"
+                                  class="todo-status-form">
+
+                                <input type="hidden" name="action"
+                                       value="<?= $task['status'] === 'completed' ? 'reopen' : 'complete' ?>">
+
+                                <input type="hidden" name="task_id"
+                                       value="<?= todoEscape($task['id']) ?>">
+
+                                <input type="hidden" name="csrf_token"
+                                       value="<?= todoEscape($_SESSION['todo_csrf_token']) ?>">
+
+                                <button type="submit"
+                                        class="todo-status-button">
+                                    <?= $task['status'] === 'completed'
+                                        ? '未完了に戻す'
+                                        : '✓ 完了する' ?>
+                                </button>
+                            </form>
 
                             <details class="todo-action-menu">
                                 <summary aria-label="タスクの操作">•••</summary>
